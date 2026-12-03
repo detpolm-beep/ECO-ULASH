@@ -302,16 +302,7 @@ async def send_id_card(message: Message, lang: str):
     photo_id = db_user["photo_id"] or ""
 
     try:
-        import urllib.parse
-        verify_url = "https://ecoulashgvuz.netlify.app/?id={}&name={}&phone={}&birth={}&age={}&joined={}&photo={}".format(
-            user_id,
-            urllib.parse.quote(full_name or ""),
-            urllib.parse.quote(phone or ""),
-            urllib.parse.quote(birth_date or ""),
-            age or "",
-            urllib.parse.quote(joined or ""),
-            urllib.parse.quote(str(photo_id) if photo_id else "")
-        )
+        verify_url = f"https://ecoulashgvuz.netlify.app/?id={user_id}"
         card_buf = generate_qr_card(user_id, full_name, phone, birth_date, age, joined, photo_id)
         caption = t(lang, "id_card_caption",
                     full_name=full_name, phone=phone,
@@ -320,10 +311,12 @@ async def send_id_card(message: Message, lang: str):
         from aiogram.types import BufferedInputFile, InlineKeyboardButton
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         builder = InlineKeyboardBuilder()
-        builder.row(InlineKeyboardButton(
-            text="🌐 Guvohnomani saytda ko'rish",
-            url=verify_url
-        ))
+        builder.row(
+            InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulash.uz")
+        )
+        builder.row(
+            InlineKeyboardButton(text="✅ Guvohnomani tasdiqlash", url=verify_url)
+        )
         await message.answer_photo(
             photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
             caption=caption,
@@ -392,16 +385,7 @@ async def profile_handler(message: Message, bot: Bot):
 
     # QR card
     try:
-        import urllib.parse
-        verify_url = "https://ecoulashgvuz.netlify.app/?id={}&name={}&phone={}&birth={}&age={}&joined={}&photo={}".format(
-            user_id,
-            urllib.parse.quote(full_name or ""),
-            urllib.parse.quote(phone or ""),
-            urllib.parse.quote(birth_date or ""),
-            age or "",
-            urllib.parse.quote(joined or ""),
-            urllib.parse.quote(str(photo_id) if photo_id else "")
-        )
+        verify_url = f"https://ecoulashgvuz.netlify.app/?id={user_id}"
         card_buf = generate_qr_card(user_id, full_name, phone, birth_date, age, joined, photo_id or "")
         caption = t(lang, "id_card_caption",
                     full_name=full_name, phone=phone,
@@ -410,10 +394,12 @@ async def profile_handler(message: Message, bot: Bot):
         from aiogram.types import BufferedInputFile, InlineKeyboardButton
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         builder = InlineKeyboardBuilder()
-        builder.row(InlineKeyboardButton(
-            text="🌐 Guvohnomani saytda ko'rish",
-            url=verify_url
-        ))
+        builder.row(
+            InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulash.uz")
+        )
+        builder.row(
+            InlineKeyboardButton(text="✅ Guvohnomani tasdiqlash", url=verify_url)
+        )
         await message.answer_photo(
             photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
             caption=caption,
