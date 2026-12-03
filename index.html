@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>EcoUlash</title>
+<style>
+:root {
+  --green:#1a6b3c; --green2:#2d9e5f; --green3:#e8f5e9;
+  --blue:#1565c0; --white:#fff; --gray:#888; --red:#e53935;
+  --shadow:0 4px 24px rgba(0,0,0,.09);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#f4f9f6;min-height:100vh;display:flex;flex-direction:column;}
+
+/* ── HEADER ── */
+.header{background:linear-gradient(90deg,var(--green),var(--green2));padding:0 20px;height:62px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 16px rgba(0,0,0,.18);position:sticky;top:0;z-index:999;}
+.header-logo{width:40px;height:40px;background:#fff;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+.header h1{color:#fff;font-size:18px;font-weight:700;flex:1;}
+.header-user{display:flex;align-items:center;gap:8px;cursor:pointer;}
+.header-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.5);}
+.header-avatar-def{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:16px;}
+.header-name{color:#fff;font-size:13px;font-weight:600;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* ── NAV ── */
+.nav{background:#fff;border-bottom:1px solid #e0ede6;padding:0 16px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;}
+.nav::-webkit-scrollbar{display:none;}
+.nav-btn{padding:12px 14px;border:none;background:none;font-size:13px;font-weight:600;color:var(--gray);cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent;transition:all .2s;}
+.nav-btn.active{color:var(--green2);border-bottom-color:var(--green2);}
+.nav-btn:hover{color:var(--green2);}
+
+/* ── MAIN ── */
+#app{flex:1;max-width:600px;width:100%;margin:0 auto;padding:20px 16px 40px;}
+
+/* ── CARD ── */
+.card{background:#fff;border-radius:18px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px;border:1px solid rgba(45,158,95,.08);}
+.card-title{font-size:16px;font-weight:700;color:var(--green);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+
+/* ── PROFILE ── */
+.profile-hero{background:linear-gradient(135deg,var(--green),var(--green2));border-radius:18px;padding:24px;margin-bottom:16px;display:flex;align-items:center;gap:16px;box-shadow:var(--shadow);}
+.profile-img{width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.6);flex-shrink:0;}
+.profile-img-def{width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:36px;border:3px solid rgba(255,255,255,.4);flex-shrink:0;}
+.profile-name{font-size:20px;font-weight:700;color:#fff;line-height:1.3;}
+.profile-id{font-size:12px;color:rgba(255,255,255,.75);margin-top:4px;}
+.profile-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.2);color:#fff;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;margin-top:6px;}
+
+.info-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f5f2;}
+.info-row:last-child{border-bottom:none;}
+.info-icon{font-size:18px;flex-shrink:0;}
+.info-label{font-size:12px;color:var(--gray);min-width:110px;}
+.info-value{font-size:14px;color:#1a1a1a;font-weight:600;}
+
+/* ── BUTTONS ── */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px;border:none;border-radius:13px;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:.2px;}
+.btn+.btn{margin-top:10px;}
+.btn-green{background:linear-gradient(90deg,var(--green),var(--green2));color:#fff;box-shadow:0 3px 12px rgba(45,158,95,.35);}
+.btn-outline{background:#fff;color:var(--green2);border:2px solid var(--green2);}
+.btn-red{background:linear-gradient(90deg,#c62828,var(--red));color:#fff;}
+.btn:hover{opacity:.88;transform:translateY(-1px);}
+
+/* ── GRID ── */
+.menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.menu-item{background:#fff;border-radius:16px;padding:18px 14px;text-align:center;cursor:pointer;border:2px solid transparent;transition:all .2s;box-shadow:var(--shadow);}
+.menu-item:hover{border-color:var(--green2);transform:translateY(-2px);}
+.menu-item-icon{font-size:30px;margin-bottom:8px;}
+.menu-item-label{font-size:13px;font-weight:700;color:#1a1a1a;}
+.menu-item-desc{font-size:11px;color:var(--gray);margin-top:3px;}
+
+/* ── FORM ── */
+.form-group{margin-bottom:14px;}
+.form-label{font-size:13px;color:var(--gray);margin-bottom:6px;display:block;}
+.form-input{width:100%;padding:12px 14px;border:2px solid #d0e8d8;border-radius:12px;font-size:14px;outline:none;transition:border-color .2s;}
+.form-input:focus{border-color:var(--green2);}
+textarea.form-input{resize:vertical;min-height:90px;}
+
+/* ── LIST ── */
+.list-item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:13px;background:#f8fdf9;margin-bottom:8px;border:1px solid #e0ede6;}
+.list-icon{width:40px;height:40px;border-radius:50%;background:var(--green3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.list-title{font-size:14px;font-weight:700;color:#1a1a1a;}
+.list-sub{font-size:12px;color:var(--gray);}
+.list-badge{margin-left:auto;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;}
+.badge-pending{background:#fff3e0;color:#e65100;}
+.badge-done{background:var(--green3);color:var(--green);}
+
+/* ── STAT CARDS ── */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+.stat-card{background:#fff;border-radius:16px;padding:16px;text-align:center;box-shadow:var(--shadow);}
+.stat-num{font-size:28px;font-weight:800;color:var(--green2);}
+.stat-label{font-size:12px;color:var(--gray);margin-top:4px;}
+
+/* ── ADMIN TABLE ── */
+.admin-table{width:100%;border-collapse:collapse;font-size:13px;}
+.admin-table th{padding:10px 8px;background:var(--green3);color:var(--green);font-weight:700;text-align:left;}
+.admin-table td{padding:9px 8px;border-bottom:1px solid #f0f5f2;}
+.admin-table tr:last-child td{border-bottom:none;}
+
+/* ── LOGIN ── */
+.login-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;}
+.login-logo{font-size:64px;margin-bottom:16px;}
+.login-title{font-size:24px;font-weight:800;color:var(--green);margin-bottom:6px;}
+.login-desc{font-size:14px;color:var(--gray);text-align:center;margin-bottom:28px;line-height:1.6;}
+.login-input{width:100%;max-width:320px;padding:14px 18px;border:2px solid #d0e8d8;border-radius:14px;font-size:16px;outline:none;text-align:center;margin-bottom:14px;}
+.login-input:focus{border-color:var(--green2);}
+
+/* ── SPINNER ── */
+.spinner-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;}
+.spinner{width:50px;height:50px;border:5px solid var(--green3);border-top-color:var(--green2);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.spinner-wrap p{margin-top:14px;color:var(--green2);font-weight:600;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:12px 22px;border-radius:14px;font-size:14px;font-weight:600;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;}
+.toast.show{opacity:1;}
+
+/* ── FOOTER ── */
+.footer{text-align:center;padding:16px;color:var(--gray);font-size:12px;}
+.footer a{color:var(--green2);text-decoration:none;}
+
+/* ── EMPTY ── */
+.empty{text-align:center;padding:40px 20px;color:var(--gray);}
+.empty-icon{font-size:48px;margin-bottom:12px;}
+.empty-text{font-size:14px;line-height:1.6;}
+
+/* ── QR ── */
+.qr-verify-url{word-break:break-all;font-size:12px;color:var(--gray);margin-top:8px;}
+</style>
+</head>
+<body>
+
+<div id="header-slot"></div>
+<div id="nav-slot" style="display:none"></div>
+<div id="app"></div>
+<div class="footer"><a href="https://ecoulash.uz" target="_blank">ecoulash.uz</a> © 2025</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const BOT_TOKEN = '9018852959:AAFcpfpkUDvJF66cGAKSz_BBfzgp47yCuJU';
+const API_BASE  = 'https://eco-ulash-production.up.railway.app'; // Railway URL
+const ADMIN_IDS = ['7255094689', '8976038076'];
+const SITE_URL  = 'https://ecoulashgv.netlify.app';
+
+// ── STATE ───────────────────────────────────────────────────────────────────
+let currentUser = null;
+let currentPage = 'home';
+
+// ── INIT ────────────────────────────────────────────────────────────────────
+window.onload = async () => {
+  const p = new URLSearchParams(window.location.search);
+  const id = p.get('id');
+
+  if (id) {
+    showSpinner('Ma\'lumotlar yuklanmoqda...');
+    const user = await loadUser(id);
+    if (user) {
+      currentUser = user;
+      renderApp();
+    } else {
+      renderLogin("Foydalanuvchi topilmadi. Botga qaytib /start yuboring.");
+    }
+  } else {
+    // localStorage dan oldingi sessiya
+    const saved = localStorage.getItem('eco_user');
+    if (saved) {
+      try {
+        currentUser = JSON.parse(saved);
+        renderApp();
+      } catch(_) { renderLogin(); }
+    } else {
+      renderLogin();
+    }
+  }
+};
+
+// ── LOAD USER ────────────────────────────────────────────────────────────────
+async function loadUser(id) {
+  // 1. API dan olishga harakat
+  try {
+    const r = await fetch(`${API_BASE}/api/user/${id}`);
+    const d = await r.json();
+    if (d.ok) {
+      const u = {
+        id:       d.user.id,
+        name:     d.user.full_name,
+        phone:    d.user.phone,
+        birth:    d.user.birth_date,
+        age:      d.user.age,
+        joined:   d.user.joined,
+        photo_id: d.user.photo_id,
+      };
+      localStorage.setItem('eco_user', JSON.stringify(u));
+      return u;
+    }
+  } catch(_) {}
+
+  // 2. URL parametrlaridan (agar API ishlamasa)
+  const p = new URLSearchParams(window.location.search);
+  const name = p.get('name');
+  if (name) {
+    const u = {
+      id:       id,
+      name:     decodeURIComponent(name),
+      phone:    decodeURIComponent(p.get('phone')||''),
+      birth:    decodeURIComponent(p.get('birth')||''),
+      age:      p.get('age')||'',
+      joined:   decodeURIComponent(p.get('joined')||''),
+      photo_id: decodeURIComponent(p.get('photo')||''),
+    };
+    localStorage.setItem('eco_user', JSON.stringify(u));
+    return u;
+  }
+  return null;
+}
+
+function isAdmin() {
+  return currentUser && ADMIN_IDS.includes(String(currentUser.id));
+}
+
+// ── PHOTO URL ────────────────────────────────────────────────────────────────
+async function getPhotoUrl(fileId) {
+  if (!fileId) return null;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getFile?file_id=${fileId}`);
+    const d = await r.json();
+    if (d.ok) return `https://api.telegram.org/file/bot${BOT_TOKEN}/${d.result.file_path}`;
+  } catch(_) {}
+  return null;
+}
+
+// ── RENDER APP ───────────────────────────────────────────────────────────────
+async function renderApp() {
+  // Header
+  const photoUrl = await getPhotoUrl(currentUser.photo_id);
+  const photoEl = photoUrl
+    ? `<img src="${photoUrl}" class="header-avatar" onerror="this.outerHTML='<div class=\\'header-avatar-def\\'>👤</div>'">`
+    : `<div class="header-avatar-def">👤</div>`;
+
+  document.getElementById('header-slot').innerHTML = `
+    <div class="header">
+      <div class="header-logo">🌿</div>
+      <h1>EcoUlash</h1>
+      <div class="header-user" onclick="showPage('profile')">
+        ${photoEl}
+        <span class="header-name">${esc(currentUser.name||'')}</span>
+      </div>
+    </div>`;
+
+  // Nav
+  const navItems = [
+    {id:'home',     icon:'🏠', label:'Bosh sahifa'},
+    {id:'donate',   icon:'♻️', label:'Ehson'},
+    {id:'request',  icon:'🤲', label:'So\'rov'},
+    {id:'items',    icon:'📦', label:'Buyumlar'},
+    {id:'volunteer',icon:'🙋', label:'Ko\'ngilli'},
+    {id:'profile',  icon:'👤', label:'Profil'},
+  ];
+  if (isAdmin()) navItems.push({id:'admin', icon:'⚙️', label:'Admin'});
+
+  document.getElementById('nav-slot').style.display = 'block';
+  document.getElementById('nav-slot').innerHTML = `
+    <nav class="nav">
+      ${navItems.map(n=>`
+        <button class="nav-btn ${currentPage===n.id?'active':''}" onclick="showPage('${n.id}')">
+          ${n.icon} ${n.label}
+        </button>`).join('')}
+    </nav>`;
+
+  showPage(currentPage);
+}
+
+// ── PAGES ────────────────────────────────────────────────────────────────────
+
+function showPage(page) {
+  currentPage = page;
+  // Nav faollashtirish
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.trim().includes(
+      {home:'Bosh',donate:'Ehson',request:'So\'rov',items:'Buyumlar',volunteer:'Ko\'ngilli',profile:'Profil',admin:'Admin'}[page]||'__'
+    ));
+  });
+
+  const pages = {
+    home:      renderHome,
+    donate:    renderDonate,
+    request:   renderRequest,
+    items:     renderItems,
+    volunteer: renderVolunteer,
+    profile:   renderProfile,
+    admin:     renderAdmin,
+  };
+  (pages[page] || renderHome)();
+}
+
+// ── HOME ─────────────────────────────────────────────────────────────────────
+function renderHome() {
+  const name = currentUser.name ? currentUser.name.split(' ')[0] : 'Mehmon';
+  const admin = isAdmin();
+
+  const items = [
+    {page:'donate',   icon:'♻️', label:'Ehson qilish',    desc:'Buyum taqdim eting'},
+    {page:'request',  icon:'🤲', label:'Yordam so\'rash',  desc:'Buyum so\'rang'},
+    {page:'items',    icon:'📦', label:'Mavjud buyumlar',  desc:'Ro\'yxatni ko\'ring'},
+    {page:'volunteer',icon:'🙋', label:'Ko\'ngilli bo\'lish',desc:'Jamoaga qo\'shiling'},
+    {page:'profile',  icon:'👤', label:'Profilim',         desc:'Ma\'lumotlarim'},
+  ];
+  if (admin) items.push({page:'admin', icon:'⚙️', label:'Admin panel', desc:'Boshqaruv'});
+
+  document.getElementById('app').innerHTML = `
+    <div style="padding:4px 0 16px;">
+      <div style="font-size:22px;font-weight:800;color:var(--green);margin-bottom:4px;">
+        Salom, ${esc(name)}! 👋
+      </div>
+      <div style="font-size:14px;color:var(--gray);">EcoUlash platformasiga xush kelibsiz</div>
+    </div>
+    <div class="menu-grid">
+      ${items.map(i=>`
+        <div class="menu-item" onclick="showPage('${i.page}')">
+          <div class="menu-item-icon">${i.icon}</div>
+          <div class="menu-item-label">${i.label}</div>
+          <div class="menu-item-desc">${i.desc}</div>
+        </div>`).join('')}
+    </div>`;
+}
+
+// ── PROFILE ──────────────────────────────────────────────────────────────────
+async function renderProfile() {
+  const u = currentUser;
+  const photoUrl = await getPhotoUrl(u.photo_id);
+  const photoEl = photoUrl
+    ? `<img src="${photoUrl}" class="profile-img" onerror="this.outerHTML='<div class=\\'profile-img-def\\'>👤</div>'">`
+    : `<div class="profile-img-def">👤</div>`;
+
+  const verifyUrl = `${SITE_URL}/?id=${u.id}&name=${encodeURIComponent(u.name||'')}&phone=${encodeURIComponent(u.phone||'')}&birth=${encodeURIComponent(u.birth||'')}&age=${u.age||''}&joined=${encodeURIComponent(u.joined||'')}`;
+
+  document.getElementById('app').innerHTML = `
+    <div class="profile-hero">
+      ${photoEl}
+      <div>
+        <div class="profile-name">${esc(u.name||'—')}</div>
+        <div class="profile-id">🆔 ID: ${u.id}</div>
+        ${isAdmin() ? '<div class="profile-badge">👑 Admin</div>' : '<div class="profile-badge">✅ A\'zo</div>'}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📋 Ma'lumotlar</div>
+      <div class="info-row"><span class="info-icon">👤</span><span class="info-label">Ism Familiya</span><span class="info-value">${esc(u.name||'—')}</span></div>
+      <div class="info-row"><span class="info-icon">📱</span><span class="info-label">Telefon</span><span class="info-value">${esc(u.phone||'—')}</span></div>
+      <div class="info-row"><span class="info-icon">🎂</span><span class="info-label">Tug'ilgan sana</span><span class="info-value">${esc(u.birth||'—')}</span></div>
+      <div class="info-row"><span class="info-icon">🔢</span><span class="info-label">Yosh</span><span class="info-value">${u.age ? u.age+' yosh' : '—'}</span></div>
+      <div class="info-row"><span class="info-icon">📅</span><span class="info-label">Ro'yxat sanasi</span><span class="info-value">${esc(u.joined||'—')}</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🪪 Guvohnoma</div>
+      <button class="btn btn-green" onclick="window.open('${verifyUrl}','_blank')">🌐 Guvohnomani ko'rish</button>
+      <button class="btn btn-outline" style="margin-top:10px" onclick="logout()">🚪 Chiqish</button>
+    </div>`;
+}
+
+// ── DONATE ───────────────────────────────────────────────────────────────────
+function renderDonate() {
+  document.getElementById('app').innerHTML = `
+    <div class="card">
+      <div class="card-title">♻️ Ehson qilish</div>
+      <p style="font-size:14px;color:var(--gray);margin-bottom:16px;">Keraksiz buyumlaringizni ehtiyojmandlarga yuboring.</p>
+      <div class="form-group">
+        <label class="form-label">Buyum nomi *</label>
+        <input class="form-input" id="don-item" placeholder="Masalan: kiyim, kitob..."/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Miqdori *</label>
+        <input class="form-input" id="don-qty" type="number" min="1" placeholder="1"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Qo'shimcha ma'lumot</label>
+        <textarea class="form-input" id="don-desc" placeholder="Holati, o'lchami va h.k."></textarea>
+      </div>
+      <button class="btn btn-green" onclick="submitDonate()">✅ Yuborish</button>
+    </div>`;
+}
+
+async function submitDonate() {
+  const item = document.getElementById('don-item').value.trim();
+  const qty  = document.getElementById('don-qty').value.trim();
+  const desc = document.getElementById('don-desc').value.trim();
+  if (!item || !qty) { toast('❌ Buyum nomi va miqdorini kiriting!'); return; }
+
+  try {
+    const r = await fetch(`${API_BASE}/api/donate`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: currentUser.id, item_name: item, quantity: parseInt(qty), description: desc})
+    });
+    const d = await r.json();
+    if (d.ok) { toast('✅ Ehsoningiz qabul qilindi!'); showPage('home'); }
+    else toast('❌ Xato: ' + (d.error||''));
+  } catch(_) { toast('❌ Server bilan bog\'lanib bo\'lmadi'); }
+}
+
+// ── REQUEST ──────────────────────────────────────────────────────────────────
+function renderRequest() {
+  document.getElementById('app').innerHTML = `
+    <div class="card">
+      <div class="card-title">🤲 Yordam so'rash</div>
+      <p style="font-size:14px;color:var(--gray);margin-bottom:16px;">Kerakli buyumni so'rang.</p>
+      <div class="form-group">
+        <label class="form-label">Buyum nomi *</label>
+        <input class="form-input" id="req-item" placeholder="Masalan: kiyim, oyoq kiyim..."/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Miqdori *</label>
+        <input class="form-input" id="req-qty" type="number" min="1" placeholder="1"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Qo'shimcha ma'lumot</label>
+        <textarea class="form-input" id="req-desc" placeholder="O'lchami, yoshi va h.k."></textarea>
+      </div>
+      <button class="btn btn-green" onclick="submitRequest()">✅ Yuborish</button>
+    </div>`;
+}
+
+async function submitRequest() {
+  const item = document.getElementById('req-item').value.trim();
+  const qty  = document.getElementById('req-qty').value.trim();
+  const desc = document.getElementById('req-desc').value.trim();
+  if (!item || !qty) { toast('❌ Buyum nomi va miqdorini kiriting!'); return; }
+
+  try {
+    const r = await fetch(`${API_BASE}/api/request`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: currentUser.id, item_name: item, quantity: parseInt(qty), description: desc})
+    });
+    const d = await r.json();
+    if (d.ok) { toast('✅ So\'rovingiz qabul qilindi!'); showPage('home'); }
+    else toast('❌ Xato: ' + (d.error||''));
+  } catch(_) { toast('❌ Server bilan bog\'lanib bo\'lmadi'); }
+}
+
+// ── ITEMS ────────────────────────────────────────────────────────────────────
+async function renderItems() {
+  document.getElementById('app').innerHTML = `<div class="spinner-wrap"><div class="spinner"></div><p>Yuklanmoqda...</p></div>`;
+  try {
+    const r = await fetch(`${API_BASE}/api/items`);
+    const d = await r.json();
+    if (!d.ok || !d.items.length) {
+      document.getElementById('app').innerHTML = `
+        <div class="empty"><div class="empty-icon">📦</div><div class="empty-text">Hozircha mavjud buyumlar yo'q.<br>Birinchi bo'lib ehson qiling!</div></div>`;
+      return;
+    }
+    document.getElementById('app').innerHTML = `
+      <div class="card">
+        <div class="card-title">📦 Mavjud buyumlar</div>
+        ${d.items.map(i=>`
+          <div class="list-item">
+            <div class="list-icon">📦</div>
+            <div>
+              <div class="list-title">${esc(i.item_name)}</div>
+              <div class="list-sub">${i.quantity} dona • ${i.created_at||''}</div>
+            </div>
+            <span class="list-badge badge-pending">Mavjud</span>
+          </div>`).join('')}
+      </div>`;
+  } catch(_) {
+    document.getElementById('app').innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Ma'lumot yuklanmadi</div></div>`;
+  }
+}
+
+// ── VOLUNTEER ────────────────────────────────────────────────────────────────
+function renderVolunteer() {
+  document.getElementById('app').innerHTML = `
+    <div class="card">
+      <div class="card-title">🙋 Ko'ngilli bo'lish</div>
+      <div class="form-group">
+        <label class="form-label">Qanday yordam bera olasiz? *</label>
+        <textarea class="form-input" id="vol-skills" placeholder="Masalan: buyum yig'ish, tashish..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Qachon vaqtingiz bor? *</label>
+        <input class="form-input" id="vol-time" placeholder="Masalan: hafta oxiri, kechqurun..."/>
+      </div>
+      <button class="btn btn-green" onclick="submitVolunteer()">✅ Ro'yxatdan o'tish</button>
+    </div>`;
+}
+
+async function submitVolunteer() {
+  const skills = document.getElementById('vol-skills').value.trim();
+  const time   = document.getElementById('vol-time').value.trim();
+  if (!skills || !time) { toast('❌ Barcha maydonlarni to\'ldiring!'); return; }
+
+  try {
+    const r = await fetch(`${API_BASE}/api/volunteer`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: currentUser.id, skills, availability: time})
+    });
+    const d = await r.json();
+    if (d.ok) { toast('✅ Ko\'ngilli sifatida ro\'yxatdan o\'tdingiz!'); showPage('home'); }
+    else toast('❌ ' + (d.error||''));
+  } catch(_) { toast('❌ Server bilan bog\'lanib bo\'lmadi'); }
+}
+
+// ── ADMIN ────────────────────────────────────────────────────────────────────
+async function renderAdmin() {
+  if (!isAdmin()) { showPage('home'); return; }
+
+  document.getElementById('app').innerHTML = `<div class="spinner-wrap"><div class="spinner"></div><p>Yuklanmoqda...</p></div>`;
+
+  try {
+    const [statsR, usersR] = await Promise.all([
+      fetch(`${API_BASE}/api/admin/stats`),
+      fetch(`${API_BASE}/api/admin/users`),
+    ]);
+    const stats = await statsR.json();
+    const users = await usersR.json();
+
+    document.getElementById('app').innerHTML = `
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-num">${stats.total_users||0}</div><div class="stat-label">👥 Foydalanuvchilar</div></div>
+        <div class="stat-card"><div class="stat-num">${stats.total_donations||0}</div><div class="stat-label">♻️ Ehsonlar</div></div>
+        <div class="stat-card"><div class="stat-num">${stats.total_requests||0}</div><div class="stat-label">🤲 So'rovlar</div></div>
+        <div class="stat-card"><div class="stat-num">${stats.total_volunteers||0}</div><div class="stat-label">🙋 Ko'ngillilar</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">👥 Foydalanuvchilar ro'yxati</div>
+        <div style="overflow-x:auto">
+          <table class="admin-table">
+            <thead><tr><th>#</th><th>Ism</th><th>Telefon</th><th>Yosh</th><th>Sana</th></tr></thead>
+            <tbody>
+              ${(users.users||[]).map((u,i)=>`
+                <tr>
+                  <td>${i+1}</td>
+                  <td>${esc(u.full_name||'—')}</td>
+                  <td>${esc(u.phone||'—')}</td>
+                  <td>${u.age||'—'}</td>
+                  <td>${String(u.joined_at||'').substring(0,10)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch(_) {
+    document.getElementById('app').innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Ma'lumot yuklanmadi</div></div>`;
+  }
+}
+
+// ── LOGIN ────────────────────────────────────────────────────────────────────
+function renderLogin(msg) {
+  document.getElementById('header-slot').innerHTML = `
+    <div class="header"><div class="header-logo">🌿</div><h1>EcoUlash</h1></div>`;
+  document.getElementById('nav-slot').style.display = 'none';
+  document.getElementById('app').innerHTML = `
+    <div class="login-wrap">
+      <div class="login-logo">🌿</div>
+      <div class="login-title">EcoUlash</div>
+      <div class="login-desc">${msg || 'Telegram ID ingizni kiriting<br>yoki botdagi "Saytda ko\'rish" tugmasini bosing'}</div>
+      <input class="login-input" id="login-id" placeholder="Telegram ID" type="number" inputmode="numeric"/>
+      <button class="btn btn-green" style="max-width:320px;width:100%" onclick="loginById()">🚀 Kirish</button>
+    </div>`;
+  document.getElementById('login-id').onkeydown = e => { if(e.key==='Enter') loginById(); };
+}
+
+async function loginById() {
+  const id = document.getElementById('login-id').value.trim();
+  if (!id) { toast('❌ ID kiriting!'); return; }
+  showSpinner('Tekshirilmoqda...');
+  const user = await loadUser(id);
+  if (user) {
+    currentUser = user;
+    renderApp();
+  } else {
+    renderLogin('Foydalanuvchi topilmadi. Avval botda ro\'yxatdan o\'ting!');
+  }
+}
+
+function logout() {
+  localStorage.removeItem('eco_user');
+  currentUser = null;
+  renderLogin();
+}
+
+// ── UTILS ────────────────────────────────────────────────────────────────────
+function showSpinner(msg) {
+  document.getElementById('app').innerHTML = `
+    <div class="spinner-wrap"><div class="spinner"></div><p>${msg||'Yuklanmoqda...'}</p></div>`;
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
