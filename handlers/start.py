@@ -311,12 +311,9 @@ async def send_id_card(message: Message, lang: str):
         from aiogram.types import BufferedInputFile, InlineKeyboardButton
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         builder = InlineKeyboardBuilder()
-        builder.row(
-            InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulash.uz")
-        )
-        builder.row(
-            InlineKeyboardButton(text="✅ Guvohnomani tasdiqlash", url=verify_url)
-        )
+        # Vertikal qator - har biri alohida qatorda
+        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulash.uz"))
+        builder.row(InlineKeyboardButton(text="✅ Guvohnoma", url=verify_url))
         await message.answer_photo(
             photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
             caption=caption,
@@ -394,12 +391,9 @@ async def profile_handler(message: Message, bot: Bot):
         from aiogram.types import BufferedInputFile, InlineKeyboardButton
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         builder = InlineKeyboardBuilder()
-        builder.row(
-            InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulash.uz")
-        )
-        builder.row(
-            InlineKeyboardButton(text="✅ Guvohnomani tasdiqlash", url=verify_url)
-        )
+        # Vertikal qator - har biri alohida qatorda
+        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulash.uz"))
+        builder.row(InlineKeyboardButton(text="✅ Guvohnoma", url=verify_url))
         await message.answer_photo(
             photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
             caption=caption,
