@@ -312,7 +312,7 @@ async def send_id_card(message: Message, lang: str):
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         builder = InlineKeyboardBuilder()
         # Vertikal qator - har biri alohida qatorda
-        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulash.uz"))
+        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulashgvuz.netlify.app"))
         builder.row(InlineKeyboardButton(text="✅ Guvohnoma", url=verify_url))
         await message.answer_photo(
             photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
@@ -392,7 +392,7 @@ async def profile_handler(message: Message, bot: Bot):
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         builder = InlineKeyboardBuilder()
         # Vertikal qator - har biri alohida qatorda
-        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulash.uz"))
+        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulashgvuz.netlify.app"))
         builder.row(InlineKeyboardButton(text="✅ Guvohnoma", url=verify_url))
         await message.answer_photo(
             photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
