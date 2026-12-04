@@ -1,7 +1,29 @@
 TEXTS = {
     "uz": {
         "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language:",
-        "welcome": "🌿 <b>EcoUlash botiga xush kelibsiz!</b>\n\nDavom etish uchun ro'yxatdan o'ting.\n\n👤 Ismingizni kiriting:",
+        "welcome": """
+🌿✨ <b>EcoUlash - Tabiatni Birga Asraylik!</b> ✨🌿
+
+━━━━━━━━━━━━━━━━━━━━━━━
+🌍 <b>Tabiat uchun kichik qadam,</b>
+🌱 <b>Kelajak uchun katta o'zgarish!</b>
+━━━━━━━━━━━━━━━━━━━━━━━
+
+<b>EcoUlash</b> - bu O'zbekistondagi eng yirik 
+eco-volunteering platformasi! 🇺🇿
+
+💚 <b>Bizning missiyamiz:</b>
+  • ♻️ Qayta ishlashni ommalashtirish
+  • 🌳 Tabiatni muhofaza qilish
+  • 🤝 Jamoani birlashtirish
+  • 🌟 Yaxshi ishlarni qo'llab-quvvatlash
+
+━━━━━━━━━━━━━━━━━━━━━━━
+
+<b>Ro'yxatdan o'ting va qo'shiling!</b> 👇
+
+👤 <b>Ismingizni kiriting:</b>
+        """,
         "enter_firstname": "👤 Ismingizni kiriting:",
         "enter_lastname": "👤 Familiyangizni kiriting:",
         "enter_phone": "📱 Telefon raqamingizni ulashing 👇",
