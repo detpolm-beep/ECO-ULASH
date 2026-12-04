@@ -27,6 +27,9 @@ class RegisterForm(StatesGroup):
     birth_date = State()
     age = State()
     photo = State()
+    region = State()      # Viloyat
+    city = State()        # Shahar
+    address = State()     # Manzil
 
 
 # ── YORDAMCHI FUNKSIYALAR ─────────────────────────────────────────────────────
@@ -246,11 +249,72 @@ async def register_age(message: Message, state: FSMContext):
 
 
 @router.message(RegisterForm.photo, F.photo)
-async def register_photo(message: Message, state: FSMContext, bot: Bot):
+async def register_photo(message: Message, state: FSMContext):
     lang = await get_user_lang(message.from_user.id) or "uz"
     photo_id = message.photo[-1].file_id
-    data = await state.get_data()
+    await state.update_data(photo_id=photo_id)
     await update_user_photo(message.from_user.id, photo_id)
+    
+    # Viloyat so'rash
+    await state.set_state(RegisterForm.region)
+    await message.answer("🏛 Viloyatingizni kiriting:", reply_markup=cancel_button(lang))
+
+
+@router.message(RegisterForm.region)
+async def register_region(message: Message, state: FSMContext):
+    lang = await get_user_lang(message.from_user.id) or "uz"
+    if message.text == t(lang, "btn_cancel"):
+        await state.clear()
+        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
+        return
+    
+    region = message.text.strip()
+    await state.update_data(region=region)
+    
+    # Shahar so'rash
+    await state.set_state(RegisterForm.city)
+    await message.answer("🏙 Shaharingizni kiriting:", reply_markup=cancel_button(lang))
+
+
+@router.message(RegisterForm.city)
+async def register_city(message: Message, state: FSMContext):
+    lang = await get_user_lang(message.from_user.id) or "uz"
+    if message.text == t(lang, "btn_cancel"):
+        await state.clear()
+        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
+        return
+    
+    city = message.text.strip()
+    await state.update_data(city=city)
+    
+    # Manzil so'rash
+    await state.set_state(RegisterForm.address)
+    await message.answer("📍 To'liq manzilingizni kiriting:", reply_markup=cancel_button(lang))
+
+
+@router.message(RegisterForm.address)
+async def register_address(message: Message, state: FSMContext, bot: Bot):
+    lang = await get_user_lang(message.from_user.id) or "uz"
+    if message.text == t(lang, "btn_cancel"):
+        await state.clear()
+        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
+        return
+    
+    address = message.text.strip()
+    data = await state.get_data()
+    
+    # Ma'lumotlarni database ga saqlash
+    await update_user_info(
+        message.from_user.id,
+        data.get("first_name", ""),
+        data.get("last_name", ""),
+        data.get("phone", ""),
+        data.get("birth_date", ""),
+        data.get("age"),
+        data.get("region", ""),
+        data.get("city", ""),
+        address
+    )
     await log_event("registered", message.from_user.id)
     await state.clear()
 
@@ -260,7 +324,10 @@ async def register_photo(message: Message, state: FSMContext, bot: Bot):
           last_name=data.get("last_name", ""),
           phone=data.get("phone", ""),
           birth_date=data.get("birth_date", ""),
-          age=data.get("age", ""))
+          age=data.get("age", "")) + 
+        f"\n🏛 Viloyat: {data.get('region', '')}" +
+        f"\n🏙 Shahar: {data.get('city', '')}" +
+        f"\n📍 Manzil: {address}"
     )
 
     # Obuna tekshirish

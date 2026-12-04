@@ -27,6 +27,9 @@ async def init_db():
             ("birth_date", "TEXT"),
             ("age", "INTEGER"),
             ("photo_id", "TEXT"),
+            ("region", "TEXT"),
+            ("city", "TEXT"),
+            ("address", "TEXT"),
         ]:
             try:
                 await db.execute("ALTER TABLE users ADD COLUMN {} {}".format(col, coltype))
@@ -136,12 +139,13 @@ async def get_all_active_user_ids():
 
 
 async def update_user_info(user_id: int, first_name: str, last_name: str,
-                           phone: str, birth_date: str = None, age: int = None):
+                           phone: str, birth_date: str = None, age: int = None,
+                           region: str = None, city: str = None, address: str = None):
     full_name = "{} {}".format(first_name, last_name)
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "UPDATE users SET full_name=?, phone=?, birth_date=?, age=? WHERE user_id=?",
-            (full_name, phone, birth_date, age, user_id)
+            "UPDATE users SET full_name=?, phone=?, birth_date=?, age=?, region=?, city=?, address=? WHERE user_id=?",
+            (full_name, phone, birth_date, age, region, city, address, user_id)
         )
         await db.commit()
 
