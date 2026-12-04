@@ -50,6 +50,24 @@ def get_subscribe_kb(lang: str) -> InlineKeyboardMarkup:
 
 # ── /start ────────────────────────────────────────────────────────────────────
 
+@router.message(Command("reset"))
+async def reset_handler(message: Message, state: FSMContext):
+    """Foydalanuvchini qaytadan ro'yxatdan o'tkazish uchun ma'lumotlarni o'chirish"""
+    lang = await get_user_lang(message.from_user.id) or "uz"
+    
+    # Database dan foydalanuvchini o'chirish
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM users WHERE user_id = ?", (message.from_user.id,))
+        await db.commit()
+    
+    await state.clear()
+    await message.answer(
+        "🔄 Akkauntingiz o'chirildi!\n\n"
+        "Qaytadan ro'yxatdan o'tish uchun /start bosing.",
+        reply_markup=None
+    )
+
+
 @router.message(CommandStart())
 async def start_handler(message: Message, state: FSMContext, bot: Bot):
     await state.clear()
@@ -360,7 +378,7 @@ async def send_id_card(message: Message, lang: str):
     photo_id = db_user["photo_id"] or ""
 
     try:
-        verify_url = f"https://ecoulashgvuz.netlify.app/?id={user_id}"
+        verify_url = f"https://ecoulashuz.netlify.app/?id={user_id}"
         card_buf = generate_qr_card(user_id, full_name, phone, birth_date, age, joined, photo_id)
         caption = t(lang, "id_card_caption",
                     full_name=full_name, phone=phone,
@@ -370,7 +388,7 @@ async def send_id_card(message: Message, lang: str):
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         builder = InlineKeyboardBuilder()
         # Vertikal qator - har biri alohida qatorda
-        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulashgvuz.netlify.app"))
+        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulashuz.netlify.app"))
         builder.row(InlineKeyboardButton(text="✅ Guvohnoma", url=verify_url))
         await message.answer_photo(
             photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
@@ -440,7 +458,7 @@ async def profile_handler(message: Message, bot: Bot):
 
     # QR card
     try:
-        verify_url = f"https://ecoulashgvuz.netlify.app/?id={user_id}"
+        verify_url = f"https://ecoulashuz.netlify.app/?id={user_id}"
         card_buf = generate_qr_card(user_id, full_name, phone, birth_date, age, joined, photo_id or "")
         caption = t(lang, "id_card_caption",
                     full_name=full_name, phone=phone,
@@ -450,7 +468,7 @@ async def profile_handler(message: Message, bot: Bot):
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         builder = InlineKeyboardBuilder()
         # Vertikal qator - har biri alohida qatorda
-        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulashgvuz.netlify.app"))
+        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulashuz.netlify.app"))
         builder.row(InlineKeyboardButton(text="✅ Guvohnoma", url=verify_url))
         await message.answer_photo(
             photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),

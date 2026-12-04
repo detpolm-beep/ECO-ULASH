@@ -7,8 +7,8 @@ import urllib.parse
 def generate_qr_card(user_id: int, full_name: str, phone: str,
                      birth_date: str, age, joined: str, photo_id: str = "") -> io.BytesIO:
 
-    # QR kod faqat GV saytga
-    qr_url = "https://ecoulashgvuz.netlify.app"
+    # QR kod faqat yangi saytga
+    qr_url = "https://ecoulashuz.netlify.app"
 
     # QR kod
     qr = qrcode.QRCode(
