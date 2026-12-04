@@ -234,15 +234,6 @@ async def register_age(message: Message, state: FSMContext):
         await message.answer(t(lang, "invalid_age"), reply_markup=cancel_button(lang))
         return
     age = int(text)
-    data = await state.get_data()
-    await update_user_info(
-        message.from_user.id,
-        data.get("first_name", ""),
-        data.get("last_name", ""),
-        data.get("phone", ""),
-        data.get("birth_date", ""),
-        age
-    )
     await state.update_data(age=age)
     await state.set_state(RegisterForm.photo)
     await message.answer(t(lang, "enter_photo"), reply_markup=cancel_button(lang))
