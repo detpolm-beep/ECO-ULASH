@@ -10,6 +10,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from utils.config import BOT_TOKEN
 from database.db import init_db
 from handlers import start, donation, request, volunteer, items, stats, admin
+from handlers import volunteer_app
 from api import start_api_server
 
 logging.basicConfig(
@@ -39,6 +40,7 @@ async def main():
     dp.include_router(donation.router)
     dp.include_router(request.router)
     dp.include_router(volunteer.router)
+    dp.include_router(volunteer_app.router)
     dp.include_router(items.router)
     dp.include_router(stats.router)
 

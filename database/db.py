@@ -68,6 +68,26 @@ async def init_db():
             )
         """)
         await db.execute("""
+            CREATE TABLE IF NOT EXISTS volunteer_applications (
+                id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id             INTEGER NOT NULL,
+                full_name           TEXT NOT NULL,
+                birth_date          TEXT NOT NULL,
+                location            TEXT NOT NULL,
+                phone               TEXT NOT NULL,
+                telegram_username   TEXT NOT NULL,
+                workplace           TEXT NOT NULL,
+                directions          TEXT NOT NULL,
+                has_experience      TEXT NOT NULL,
+                experience_desc     TEXT,
+                motivation          TEXT NOT NULL,
+                time_availability   TEXT NOT NULL,
+                languages           TEXT,
+                status              TEXT DEFAULT 'pending',
+                created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        await db.execute("""
             CREATE TABLE IF NOT EXISTS analytics (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
                 event_type TEXT NOT NULL,

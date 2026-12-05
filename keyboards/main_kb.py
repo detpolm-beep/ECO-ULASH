@@ -38,6 +38,9 @@ def main_menu(lang: str = "uz") -> ReplyKeyboardMarkup:
         KeyboardButton(text=t(lang, "btn_lang")),
     )
     builder.row(
+        KeyboardButton(text="📋 Volontyorlik anketasi"),
+    )
+    builder.row(
         KeyboardButton(text=t(lang, "btn_website")),
     )
     return builder.as_markup(resize_keyboard=True)
@@ -59,6 +62,7 @@ def admin_menu(lang: str = "uz") -> ReplyKeyboardMarkup:
     )
     builder.row(
         KeyboardButton(text="📝 Ro'yxatdan o'tganlar"),
+        KeyboardButton(text="📋 Anketalar"),
     )
     builder.row(
         KeyboardButton(text=t(lang, "btn_back")),
