@@ -543,34 +543,103 @@ async def admin_view_applications(message: Message):
 # ── ADMIN: ANKETANI QABUL QILISH ─────────────────────────────────────────────
 
 @router.callback_query(F.data.startswith("app_accept_"))
-async def accept_application(callback: Message, state: FSMContext):
-    """Anketani qabul qilish"""
+async def accept_application(callback, state: FSMContext):
+    """Anketani qabul qilish va foydalanuvchiga chiroyli karta yuborish"""
     parts = callback.data.split("_")
-    app_id = int(parts[2])
+    app_id  = int(parts[2])
     user_id = int(parts[3])
-    
-    # Status yangilash
+
+    # Status yangilash va anketa ma'lumotlarini olish
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             "UPDATE volunteer_applications SET status='accepted' WHERE id=?",
             (app_id,)
         )
         await db.commit()
-    
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM volunteer_applications WHERE id=?", (app_id,)
+        ) as cur:
+            app = await cur.fetchone()
+
+    # Foydalanuvchi rasmini database dan olish
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT * FROM users WHERE user_id=?", (user_id,)
+        ) as cur:
+            db_user = await cur.fetchone()
+
     await callback.answer("✅ Qabul qilindi!")
     await callback.message.edit_reply_markup(reply_markup=None)
-    await callback.message.answer(f"✅ Anketa #{app_id} qabul qilindi!")
-    
-    # Foydalanuvchiga xabar yuborish
+    await callback.message.answer(f"✅ Anketa #{app_id} qabul qilindi! Foydalanuvchiga karta yuborilmoqda...")
+
+    # Foydalanuvchiga chiroyli karta yuborish
     try:
-        await callback.bot.send_message(
-            user_id,
-            "🎉 <b>Tabriklaymiz!</b>\n\n"
-            "✅ Sizning «Eco Ulash» volontyorlik anketangiz <b>qabul qilindi!</b>\n\n"
-            "Tez orada siziz bilan bog'lanamiz. Rahmat! 🌿"
+        from utils.qr_generator import generate_qr_card
+        from utils.config import BOT_TOKEN
+        from aiogram.types import BufferedInputFile, InlineKeyboardButton
+        from aiogram.utils.keyboard import InlineKeyboardBuilder
+        from datetime import datetime
+
+        # Ma'lumotlar
+        full_name  = app["full_name"] if app else (db_user["full_name"] if db_user else "Foydalanuvchi")
+        photo_id   = db_user["photo_id"] if db_user else ""
+        joined     = datetime.now().strftime("%d.%m.%Y")
+        workplace  = app["workplace"] if app else ""
+        location   = app["location"] if app else ""
+
+        # Chiroyli karta generatsiya
+        card_buf = generate_qr_card(
+            user_id    = user_id,
+            full_name  = full_name,
+            phone      = app["phone"] if app else "",
+            birth_date = app["birth_date"] if app else "",
+            age        = "",
+            joined     = joined,
+            photo_id   = photo_id,
+            workplace  = workplace,
+            location   = location,
+            bot_token  = BOT_TOKEN
         )
+
+        caption = (
+            f"🎉 <b>Tabriklaymiz, {full_name.split()[0]}!</b>\n\n"
+            f"✅ Siz <b>«Eco Ulash»</b> jamoasiga\n"
+            f"<b>volontyorlik anketasidan muvaffaqiyatli o'tdingiz!</b>\n\n"
+            f"🪪 Sizning volontyorlik kartangiz tayyor!\n"
+            f"Uni saqlab qo'ying — bu sizning rasmiy hujjatingiz.\n\n"
+            f"🌿 <b>Yashil Qadam • Eco Ulash Jamoasi</b>"
+        )
+
+        builder = InlineKeyboardBuilder()
+        builder.row(InlineKeyboardButton(
+            text="🌐 Saytga o'tish",
+            url="https://ecoulashuz.netlify.app"
+        ))
+
+        await callback.bot.send_photo(
+            chat_id    = user_id,
+            photo      = BufferedInputFile(card_buf.read(), filename="eco_ulash_volunteer.png"),
+            caption    = caption,
+            reply_markup = builder.as_markup()
+        )
+
+        logger.info(f"Volontyorlik kartasi yuborildi: user_id={user_id}")
+
     except Exception as e:
-        logger.warning(f"Foydalanuvchiga xabar yuborib bo'lmadi: {e}")
+        logger.warning(f"Karta yuborib bo'lmadi: {e}")
+        # Oddiy xabar yuborish (karta ishlamasa)
+        try:
+            await callback.bot.send_message(
+                user_id,
+                "🎉 <b>Tabriklaymiz!</b>\n\n"
+                "✅ Sizning <b>«Eco Ulash»</b> volontyorlik anketangiz "
+                "<b>qabul qilindi!</b>\n\n"
+                "Tez orada siz bilan bog'lanamiz. Rahmat! 🌿"
+            )
+        except Exception as e2:
+            logger.warning(f"Oddiy xabar ham yuborib bo'lmadi: {e2}")
 
 
 # ── ADMIN: ANKETANI RAD ETISH ─────────────────────────────────────────────────
