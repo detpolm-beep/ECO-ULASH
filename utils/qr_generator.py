@@ -6,67 +6,42 @@ from datetime import datetime
 from PIL import Image, ImageDraw, ImageFont
 
 
-# ── SHRIFT YUKLAB OLISH ───────────────────────────────────────────────────────
-
-FONT_DIR = "/tmp/fonts"
-
-def ensure_fonts():
-    """Google Fonts dan yuklab olish"""
-    os.makedirs(FONT_DIR, exist_ok=True)
-
-    fonts = {
-        "bold":    ("https://github.com/google/fonts/raw/main/apache/roboto/static/Roboto-Bold.ttf",    f"{FONT_DIR}/Roboto-Bold.ttf"),
-        "regular": ("https://github.com/google/fonts/raw/main/apache/roboto/static/Roboto-Regular.ttf", f"{FONT_DIR}/Roboto-Regular.ttf"),
-        "black":   ("https://github.com/google/fonts/raw/main/apache/roboto/static/Roboto-Black.ttf",   f"{FONT_DIR}/Roboto-Black.ttf"),
-    }
-
-    for key, (url, path) in fonts.items():
-        if not os.path.exists(path):
-            try:
-                r = requests.get(url, timeout=20)
-                if r.status_code == 200:
-                    with open(path, "wb") as f:
-                        f.write(r.content)
-            except Exception as e:
-                print(f"[font] {key}: {e}")
-
-    return {
-        "black":   f"{FONT_DIR}/Roboto-Black.ttf",
-        "bold":    f"{FONT_DIR}/Roboto-Bold.ttf",
-        "regular": f"{FONT_DIR}/Roboto-Regular.ttf",
-    }
+# ── SHRIFT YO'LI ──────────────────────────────────────────────────────────────
+# Repo ichidagi fonts/ papkasidan oladi
+BASE_DIR  = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONTS_DIR = os.path.join(BASE_DIR, "fonts")
 
 
 def get_font(size: int, style: str = "regular"):
-    """Shrift olish"""
-    paths = ensure_fonts()
-    path  = paths.get(style, paths["regular"])
-
-    # Avval yuklab olingan shrift
+    names = {
+        "black":   "Roboto-Black.ttf",
+        "bold":    "Roboto-Bold.ttf",
+        "regular": "Roboto-Regular.ttf",
+    }
+    path = os.path.join(FONTS_DIR, names.get(style, "Roboto-Regular.ttf"))
     if os.path.exists(path):
         try:
             return ImageFont.truetype(path, size)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"[font] {e}")
 
-    # System shriftlar (fallback)
-    fallbacks = [
+    # Fallback - system shriftlar
+    for fb in [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
         "C:/Windows/Fonts/arialbd.ttf",
         "C:/Windows/Fonts/arial.ttf",
-    ]
-    for fb in fallbacks:
+    ]:
         if os.path.exists(fb):
             try:
                 return ImageFont.truetype(fb, size)
             except Exception:
                 pass
-
     return ImageFont.load_default()
 
 
-# ── YORDAMCHI FUNKSIYALAR ─────────────────────────────────────────────────────
+# ── YORDAMCHI ─────────────────────────────────────────────────────────────────
 
 def tw(draw, text, font):
     bb = draw.textbbox((0, 0), text, font=font)
@@ -109,7 +84,7 @@ def download_photo(photo_id: str, bot_token: str):
 
 
 def crop_center(img, w, h):
-    img  = img.convert("RGBA")
+    img    = img.convert("RGBA")
     sw, sh = img.size
     ratio  = max(w / sw, h / sh)
     nw, nh = int(sw * ratio), int(sh * ratio)
@@ -138,18 +113,16 @@ def generate_qr_card(user_id: int, full_name: str, phone: str,
                      location: str = "",
                      bot_token: str = "") -> io.BytesIO:
 
-    # ── RANGLAR ──────────────────────────────────────────────────────────────
-    W, H         = 800, 1100
-    MARGIN       = 48
-    GREEN_DARK   = (20,  100,  50)
-    GREEN_MID    = (45,  160,  90)
-    BLUE_TITLE   = (40,   90, 200)
-    BLUE_BORDER  = (80,  140, 210)
-    GRAY         = (120, 120, 120)
-    BLACK        = (25,   25,  25)
-    WHITE        = (255, 255, 255)
+    W, H        = 800, 1100
+    MARGIN      = 48
+    GREEN_DARK  = (20,  100,  50)
+    GREEN_MID   = (45,  160,  90)
+    BLUE_TITLE  = (40,   90, 200)
+    BLUE_BORDER = (80,  140, 210)
+    GRAY        = (120, 120, 120)
+    BLACK       = (25,   25,  25)
+    WHITE       = (255, 255, 255)
 
-    # ── KARTA ─────────────────────────────────────────────────────────────────
     card = Image.new("RGB", (W, H), WHITE)
     draw = ImageDraw.Draw(card)
 
@@ -160,45 +133,44 @@ def generate_qr_card(user_id: int, full_name: str, phone: str,
             radius=36-i, outline=BLUE_BORDER, width=1
         )
 
-    # ── SHRIFTLAR ─────────────────────────────────────────────────────────────
-    f_eco    = get_font(68, "black")    # ECO ULASH
-    f_yashil = get_font(36, "bold")     # YASHIL QADAM
-    f_ijt    = get_font(26, "regular")  # IJTIMOIY-EKOLOGIK HARAKAT
-    f_vol    = get_font(44, "bold")     # Volunteer | Ism
-    f_id     = get_font(28, "regular")  # ID
-    f_name   = get_font(40, "bold")     # Ism Familiya
-    f_work   = get_font(28, "regular")  # Maktab / hudud
-    f_info   = get_font(26, "regular")  # Sana
-    f_foot   = get_font(28, "bold")     # Footer
+    # Shriftlar
+    f_eco    = get_font(68, "black")
+    f_yashil = get_font(36, "bold")
+    f_ijt    = get_font(26, "regular")
+    f_vol    = get_font(44, "bold")
+    f_id     = get_font(28, "regular")
+    f_name   = get_font(40, "bold")
+    f_work   = get_font(28, "regular")
+    f_info   = get_font(26, "regular")
+    f_foot   = get_font(28, "bold")
 
     cy = 50
 
-    # ── ECO ULASH ─────────────────────────────────────────────────────────────
+    # ECO ULASH
     center(draw, cy, "ECO ULASH", f_eco, GREEN_DARK, W)
-    cy += 80
+    cy += 82
 
-    # ── YASHIL QADAM ──────────────────────────────────────────────────────────
+    # YASHIL QADAM
     center(draw, cy, "YASHIL QADAM", f_yashil, GREEN_MID, W)
     cy += 48
 
-    # ── IJTIMOIY-EKOLOGIK HARAKAT ─────────────────────────────────────────────
+    # IJTIMOIY-EKOLOGIK HARAKAT
     center(draw, cy, "IJTIMOIY-EKOLOGIK HARAKAT", f_ijt, GRAY, W)
     cy += 40
 
-    # Ajratuvchi
     draw.line([(MARGIN, cy), (W-MARGIN, cy)], fill=(210, 225, 240), width=2)
     cy += 30
 
-    # ── Volunteer | Ism ───────────────────────────────────────────────────────
+    # Volunteer | Ism
     first = full_name.split()[0] if full_name else "Foydalanuvchi"
     center(draw, cy, f"Volunteer  |  {first}", f_vol, BLUE_TITLE, W)
-    cy += 54
+    cy += 56
 
-    # ── ID ────────────────────────────────────────────────────────────────────
+    # ID
     center(draw, cy, f"ID {user_id}", f_id, GRAY, W)
     cy += 52
 
-    # ── QR KOD ────────────────────────────────────────────────────────────────
+    # QR kod
     qr_url = f"https://ecoulashuz.netlify.app/?id={user_id}"
     qr     = qrcode.QRCode(version=4,
                             error_correction=qrcode.constants.ERROR_CORRECT_H,
@@ -211,16 +183,15 @@ def generate_qr_card(user_id: int, full_name: str, phone: str,
 
     qr_x = MARGIN
     qr_y = cy
+    pad  = 12
 
-    # QR ramkasi
-    pad = 12
     draw.rounded_rectangle(
         [qr_x-pad, qr_y-pad, qr_x+QR_S+pad, qr_y+QR_S+pad],
         radius=16, fill=WHITE, outline=BLUE_BORDER, width=3
     )
     card.paste(qr_img, (qr_x, qr_y))
 
-    # Vertikal ajratuvchi
+    # Vertikal chiziq
     sep_x  = W // 2 - 10
     dot_y1 = qr_y + 24
     dot_y2 = qr_y + QR_S - 24
@@ -248,38 +219,31 @@ def generate_qr_card(user_id: int, full_name: str, phone: str,
             [ph_x, qr_y, ph_x+ph_w, qr_y+ph_h],
             radius=16, fill=(235, 243, 255), outline=BLUE_BORDER, width=2
         )
-        no_txt = "[ rasm ]"
-        nx = ph_x + (ph_w - tw(draw, no_txt, f_info)) // 2
+        nx = ph_x + (ph_w - tw(draw, "[ rasm ]", f_info)) // 2
         ny = qr_y + ph_h // 2 - 15
-        draw.text((nx, ny), no_txt, fill=BLUE_BORDER, font=f_info)
+        draw.text((nx, ny), "[ rasm ]", fill=BLUE_BORDER, font=f_info)
 
     cy += QR_S + 38
 
-    # Ajratuvchi
     draw.line([(MARGIN, cy), (W-MARGIN, cy)], fill=(210, 225, 240), width=2)
     cy += 32
 
-    # ── ISM FAMILIYA ──────────────────────────────────────────────────────────
+    # Ism Familiya
     center(draw, cy, full_name or "—", f_name, BLACK, W)
     cy += 52
 
-    # ── MAKTAB ────────────────────────────────────────────────────────────────
     if workplace:
         center(draw, cy, workplace, f_work, GRAY, W)
         cy += 34
 
-    # ── HUDUD ─────────────────────────────────────────────────────────────────
     if location:
         center(draw, cy, location, f_work, GRAY, W)
         cy += 34
 
     cy += 12
-
-    # Ingichka ajratuvchi
     draw.line([(MARGIN+100, cy), (W-MARGIN-100, cy)], fill=(220, 232, 248), width=1)
     cy += 30
 
-    # ── SANA ──────────────────────────────────────────────────────────────────
     today = datetime.now().strftime("%d.%m.%Y")
     for line in [
         f"Berilgan sana: {joined or today}",
@@ -290,12 +254,9 @@ def generate_qr_card(user_id: int, full_name: str, phone: str,
         cy += 34
 
     cy += 20
-
-    # ── FOOTER ────────────────────────────────────────────────────────────────
     center(draw, cy, "Yashil Qadam  \u2022  Eco Ulash Jamoasi", f_foot, GREEN_DARK, W)
 
-    # ── SAQLASH ───────────────────────────────────────────────────────────────
     buf = io.BytesIO()
-    card.save(buf, format="PNG", dpi=(150, 150))
+    card.save(buf, format="PNG")
     buf.seek(0)
     return buf
