@@ -381,21 +381,43 @@ from utils.qr_generator import generate_qr_card
 
 # ── QR CARD ───────────────────────────────────────────────────────────────────
 
-async def send_id_card(message: Message, lang: str):
+async def send_id_card(message: Message, lang: str, bot: Bot = None):
     db_user = await get_user(message.from_user.id)
     if not db_user:
         return
-    full_name = db_user["full_name"] or message.from_user.full_name
-    phone = db_user["phone"] or "-"
+    full_name  = db_user["full_name"] or message.from_user.full_name
+    phone      = db_user["phone"] or "-"
     birth_date = db_user["birth_date"] or "-"
-    age = db_user["age"] or "-"
-    joined = str(db_user["joined_at"])[:10] if db_user["joined_at"] else "-"
-    user_id = message.from_user.id
-    photo_id = db_user["photo_id"] or ""
+    age        = db_user["age"] or "-"
+    joined     = str(db_user["joined_at"])[:10] if db_user["joined_at"] else "-"
+    user_id    = message.from_user.id
+    photo_id   = db_user["photo_id"] or ""
+
+    # workplace va location database da bo'lsa olish
+    workplace = ""
+    location  = ""
+    try:
+        workplace = db_user["workplace"] or ""
+    except Exception:
+        pass
+    try:
+        location = db_user["address"] or db_user["city"] or ""
+    except Exception:
+        pass
+
+    # Bot token
+    from utils.config import BOT_TOKEN
+    bot_token = BOT_TOKEN
 
     try:
         verify_url = f"https://ecoulashuz.netlify.app/?id={user_id}"
-        card_buf = generate_qr_card(user_id, full_name, phone, birth_date, age, joined, photo_id)
+        card_buf = generate_qr_card(
+            user_id, full_name, phone, birth_date, age, joined,
+            photo_id=photo_id,
+            workplace=workplace,
+            location=location,
+            bot_token=bot_token
+        )
         caption = t(lang, "id_card_caption",
                     full_name=full_name, phone=phone,
                     birth_date=birth_date, age=age,
