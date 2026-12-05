@@ -32,6 +32,22 @@ class RegisterForm(StatesGroup):
     address = State()     # Manzil
 
 
+class VolunteerApplication(StatesGroup):
+    """Volontyorlik anketasi states"""
+    full_name = State()
+    birth_date = State()
+    location = State()
+    phone = State()
+    telegram_username = State()
+    workplace = State()
+    directions = State()
+    has_experience = State()
+    experience_desc = State()
+    motivation = State()
+    time_availability = State()
+    languages = State()
+
+
 # ── YORDAMCHI FUNKSIYALAR ─────────────────────────────────────────────────────
 
 async def check_subscription(bot: Bot, user_id: int) -> bool:
