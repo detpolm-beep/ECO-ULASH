@@ -482,7 +482,7 @@ Rahmat! 🌿
 
 # ── ADMIN: ANKETALARNI KO'RISH ───────────────────────────────────────────────
 
-@router.message(F.text == "📋 Anketalar")
+@router.message(F.text == "🙋 Volontyorlar bo'lmoqchilar")
 async def admin_view_applications(message: Message):
     """Admin uchun anketalarni ko'rish"""
     from utils.config import ADMIN_IDS

@@ -441,13 +441,24 @@ async def send_id_card(message: Message, lang: str, bot: Bot = None):
 
 async def show_main_menu(message: Message, lang: str, name: str = None):
     user_name = name or message.from_user.full_name
-    is_admin = message.from_user.id in ADMIN_IDS
+    is_adm = message.from_user.id in ADMIN_IDS
     await message.answer(
         t(lang, "welcome_back", name=user_name),
-        reply_markup=main_menu(lang)
+        reply_markup=main_menu(lang, is_admin=is_adm)
     )
-    if is_admin:
-        await message.answer(t(lang, "admin_welcome"), reply_markup=admin_menu(lang))
+
+
+# ── ADMIN PANEL TUGMASI ───────────────────────────────────────────────────────
+
+@router.message(F.text == "⚙️ Admin panel")
+async def open_admin_panel(message: Message):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    lang = await get_user_lang(message.from_user.id) or "uz"
+    await message.answer(
+        "⚙️ <b>Admin panel</b>\n\nQuyidagi bo'limlardan birini tanlang:",
+        reply_markup=admin_menu(lang)
+    )
 
 
 # ── TIL O'ZGARTIRISH ─────────────────────────────────────────────────────────

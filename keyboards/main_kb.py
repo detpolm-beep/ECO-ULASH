@@ -16,7 +16,7 @@ def lang_kb() -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def main_menu(lang: str = "uz") -> ReplyKeyboardMarkup:
+def main_menu(lang: str = "uz", is_admin: bool = False) -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
     builder.row(
         KeyboardButton(text=t(lang, "btn_donate")),
@@ -35,37 +35,46 @@ def main_menu(lang: str = "uz") -> ReplyKeyboardMarkup:
         KeyboardButton(text=t(lang, "btn_contact")),
     )
     builder.row(
-        KeyboardButton(text=t(lang, "btn_lang")),
-    )
-    builder.row(
         KeyboardButton(text="📋 Volontyorlik anketasi"),
     )
     builder.row(
         KeyboardButton(text=t(lang, "btn_website")),
     )
+    if is_admin:
+        builder.row(
+            KeyboardButton(text="⚙️ Admin panel"),
+        )
     return builder.as_markup(resize_keyboard=True)
 
 
 def admin_menu(lang: str = "uz") -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
+    # 1-qator: Statistika va foydalanuvchilar
     builder.row(
-        KeyboardButton(text="📢 Xabar yuborish"),
         KeyboardButton(text="📊 Statistika"),
-    )
-    builder.row(
         KeyboardButton(text="👥 Foydalanuvchilar"),
-        KeyboardButton(text="📋 So'rovlar"),
     )
+    # 2-qator: Volontyorlik (ENG MUHIM TUGMA)
+    builder.row(
+        KeyboardButton(text="🙋 Volontyorlar bo'lmoqchilar"),
+    )
+    # 3-qator: Ehson va So'rovlar
     builder.row(
         KeyboardButton(text="🎁 Ehsonlar"),
-        KeyboardButton(text="Kongillilar royxati"),
+        KeyboardButton(text="📋 So'rovlar"),
     )
+    # 4-qator: Buyumlar va Ko'ngillilar
     builder.row(
-        KeyboardButton(text="📝 Ro'yxatdan o'tganlar"),
-        KeyboardButton(text="📋 Anketalar"),
+        KeyboardButton(text="📦 Buyumlar"),
+        KeyboardButton(text="🌿 Ko'ngillilar"),
     )
+    # 5-qator: Xabar yuborish
     builder.row(
-        KeyboardButton(text=t(lang, "btn_back")),
+        KeyboardButton(text="📢 Hammaga xabar"),
+    )
+    # 6-qator: Orqaga
+    builder.row(
+        KeyboardButton(text="🏠 Asosiy menyu"),
     )
     return builder.as_markup(resize_keyboard=True)
 

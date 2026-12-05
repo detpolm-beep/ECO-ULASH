@@ -51,22 +51,28 @@ def download_photo(photo_id: str, bot_token: str):
     if not photo_id or not bot_token:
         return None
     try:
+        # getFile
         r = requests.get(
             f"https://api.telegram.org/bot{bot_token}/getFile",
             params={"file_id": photo_id},
-            timeout=10
+            timeout=15
         )
         data = r.json()
         if not data.get("ok"):
             return None
         file_path = data["result"]["file_path"]
+
+        # Rasmni yuklab olish
         img_r = requests.get(
             f"https://api.telegram.org/file/bot{bot_token}/{file_path}",
-            timeout=10
+            timeout=15
         )
+        if img_r.status_code != 200:
+            return None
         img = Image.open(io.BytesIO(img_r.content)).convert("RGBA")
         return img
-    except Exception:
+    except Exception as e:
+        print(f"Photo download error: {e}")
         return None
 
 
