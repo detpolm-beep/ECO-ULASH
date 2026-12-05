@@ -362,7 +362,7 @@ async def register_address(message: Message, state: FSMContext, bot: Bot):
         return
 
     # QR card yuborish
-    await send_id_card(message, lang)
+    await send_id_card(message, lang, bot=bot)
 
     await show_main_menu(message, lang)
 
@@ -507,8 +507,28 @@ async def profile_handler(message: Message, bot: Bot):
 
     # QR card
     try:
+        from utils.config import BOT_TOKEN
         verify_url = f"https://ecoulashuz.netlify.app/?id={user_id}"
-        card_buf = generate_qr_card(user_id, full_name, phone, birth_date, age, joined, photo_id or "")
+
+        # workplace va location
+        workplace = ""
+        location  = ""
+        try:
+            workplace = db_user["workplace"] or ""
+        except Exception:
+            pass
+        try:
+            location = db_user["address"] or db_user["city"] or ""
+        except Exception:
+            pass
+
+        card_buf = generate_qr_card(
+            user_id, full_name, phone, birth_date, age, joined,
+            photo_id   = photo_id or "",
+            workplace  = workplace,
+            location   = location,
+            bot_token  = BOT_TOKEN
+        )
         caption = t(lang, "id_card_caption",
                     full_name=full_name, phone=phone,
                     birth_date=birth_date, age=age,
