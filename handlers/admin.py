@@ -228,3 +228,20 @@ async def broadcast_cancelled(callback: CallbackQuery, state: FSMContext):
     lang = await get_user_lang(callback.from_user.id) or "uz"
     await callback.message.answer("Admin panel:", reply_markup=admin_menu(lang))
     await callback.answer()
+
+
+@router.message(Command("import_ids"))
+async def import_ids(message: Message):
+    """Admin: /import_ids 123 456 789 — qo'lda foydalanuvchi ID'larini bazaga qo'shish."""
+    if not is_admin(message.from_user.id):
+        return
+    import re
+    from database.db import add_user
+    text = (message.text or "").partition(" ")[2]
+    ids = sorted({int(x) for x in re.findall(r"\d{5,15}", text)})
+    if not ids:
+        await message.answer("Foydalanish: /import_ids 111111111 222222222 ...")
+        return
+    for uid in ids:
+        await add_user(uid, None, None)
+    await message.answer("✅ {} ta ID qo'shildi (mavjudlari o'zgarmadi).".format(len(ids)))
