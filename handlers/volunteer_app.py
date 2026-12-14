@@ -7,7 +7,7 @@ from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-import aiosqlite
+from database import pg
 import os
 
 from database.db import get_user_lang
@@ -16,7 +16,6 @@ from keyboards.main_kb import main_menu, cancel_button
 router = Router()
 logger = logging.getLogger(__name__)
 
-DB_PATH = "/tmp/ecoulash.db" if os.path.exists("/tmp") else "ecoulash.db"
 
 
 class VolunteerApplication(StatesGroup):
@@ -421,7 +420,7 @@ async def finish_application(callback: Message, state: FSMContext):
     languages = ", ".join(selected_langs) if selected_langs else "O'zbek tili"
     
     # Database ga saqlash
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with pg.connect() as db:
         await db.execute("""
             INSERT INTO volunteer_applications (
                 user_id, full_name, birth_date, location, phone, telegram_username,
@@ -489,8 +488,7 @@ async def admin_view_applications(message: Message):
     if message.from_user.id not in ADMIN_IDS:
         return
     
-    async with aiosqlite.connect(DB_PATH) as db:
-        db.row_factory = aiosqlite.Row
+    async with pg.connect() as db:
         async with db.execute("""
             SELECT * FROM volunteer_applications 
             ORDER BY created_at DESC LIMIT 10
@@ -550,21 +548,19 @@ async def accept_application(callback, state: FSMContext):
     user_id = int(parts[3])
 
     # Status yangilash va anketa ma'lumotlarini olish
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with pg.connect() as db:
         await db.execute(
             "UPDATE volunteer_applications SET status='accepted' WHERE id=?",
             (app_id,)
         )
         await db.commit()
-        db.row_factory = aiosqlite.Row
         async with db.execute(
             "SELECT * FROM volunteer_applications WHERE id=?", (app_id,)
         ) as cur:
             app = await cur.fetchone()
 
     # Foydalanuvchi rasmini database dan olish
-    async with aiosqlite.connect(DB_PATH) as db:
-        db.row_factory = aiosqlite.Row
+    async with pg.connect() as db:
         async with db.execute(
             "SELECT * FROM users WHERE user_id=?", (user_id,)
         ) as cur:
@@ -652,7 +648,7 @@ async def reject_application(callback: Message, state: FSMContext):
     user_id = int(parts[3])
     
     # Status yangilash
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with pg.connect() as db:
         await db.execute(
             "UPDATE volunteer_applications SET status='rejected' WHERE id=?",
             (app_id,)
