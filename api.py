@@ -1,9 +1,8 @@
 from aiohttp import web
-import aiosqlite
+from database import pg
 import os
 import logging
 
-DB_PATH = "/tmp/ecoulash.db" if os.path.exists("/tmp") else "ecoulash.db"
 logger = logging.getLogger(__name__)
 routes = web.RouteTableDef()
 
@@ -44,8 +43,7 @@ async def get_user(request):
     if not uid.isdigit():
         return cors({"ok": False, "error": "Noto'g'ri ID"}, 400)
     try:
-        async with aiosqlite.connect(DB_PATH) as db:
-            db.row_factory = aiosqlite.Row
+        async with pg.connect() as db:
             async with db.execute("SELECT * FROM users WHERE user_id=?", (int(uid),)) as cur:
                 row = await cur.fetchone()
         if not row:
@@ -68,8 +66,7 @@ async def get_user(request):
 @routes.get("/api/items")
 async def get_items(request):
     try:
-        async with aiosqlite.connect(DB_PATH) as db:
-            db.row_factory = aiosqlite.Row
+        async with pg.connect() as db:
             async with db.execute(
                 "SELECT * FROM donations WHERE status='pending' ORDER BY created_at DESC LIMIT 50"
             ) as cur:
@@ -93,10 +90,10 @@ async def post_donate(request):
         desc = body.get("description", "")
         if not uid or not item:
             return cors({"ok": False, "error": "Majburiy maydonlar to'ldirilmagan"}, 400)
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with pg.connect() as db:
             await db.execute(
                 "INSERT INTO donations (donor_id,item_name,quantity,description) VALUES (?,?,?,?)",
-                (uid, item, qty, desc)
+                (int(uid), item, qty, desc)
             )
             await db.commit()
         return cors({"ok": True})
@@ -115,10 +112,10 @@ async def post_request(request):
         desc = body.get("description", "")
         if not uid or not item:
             return cors({"ok": False, "error": "Majburiy maydonlar to'ldirilmagan"}, 400)
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with pg.connect() as db:
             await db.execute(
                 "INSERT INTO requests (user_id,item_name,quantity,description) VALUES (?,?,?,?)",
-                (uid, item, qty, desc)
+                (int(uid), item, qty, desc)
             )
             await db.commit()
         return cors({"ok": True})
@@ -136,10 +133,10 @@ async def post_volunteer(request):
         avail  = body.get("availability", "").strip()
         if not uid or not skills:
             return cors({"ok": False, "error": "Majburiy maydonlar to'ldirilmagan"}, 400)
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with pg.connect() as db:
             await db.execute(
-                "INSERT OR REPLACE INTO volunteers (user_id,skills,availability) VALUES (?,?,?)",
-                (uid, skills, avail)
+                "INSERT INTO volunteers (user_id,skills,availability) VALUES (?,?,?) ON CONFLICT (user_id) DO UPDATE SET skills=EXCLUDED.skills, availability=EXCLUDED.availability",
+                (int(uid), skills, avail)
             )
             await db.commit()
         return cors({"ok": True})
@@ -151,7 +148,7 @@ async def post_volunteer(request):
 @routes.get("/api/admin/stats")
 async def admin_stats(request):
     try:
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with pg.connect() as db:
             async with db.execute("SELECT COUNT(*) FROM users WHERE is_active=1") as c:
                 tu = (await c.fetchone())[0]
             async with db.execute("SELECT COUNT(*) FROM donations") as c:
@@ -170,8 +167,7 @@ async def admin_stats(request):
 @routes.get("/api/admin/users")
 async def admin_users(request):
     try:
-        async with aiosqlite.connect(DB_PATH) as db:
-            db.row_factory = aiosqlite.Row
+        async with pg.connect() as db:
             async with db.execute(
                 "SELECT user_id,full_name,phone,age,joined_at FROM users WHERE is_active=1 ORDER BY joined_at DESC LIMIT 100"
             ) as cur:

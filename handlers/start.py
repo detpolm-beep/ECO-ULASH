@@ -72,9 +72,8 @@ async def reset_handler(message: Message, state: FSMContext):
     lang = await get_user_lang(message.from_user.id) or "uz"
     
     # Database dan foydalanuvchini o'chirish
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("DELETE FROM users WHERE user_id = ?", (message.from_user.id,))
-        await db.commit()
+    from database.db import delete_user
+    await delete_user(message.from_user.id)
     
     await state.clear()
     await message.answer(

@@ -23,7 +23,7 @@ async def items_handler(message: Message):
         item_name = item[2]
         quantity = item[3]
         description = item[4] or ""
-        created_at = item[6][:10] if item[6] else ""
+        created_at = str(item[5])[:10] if item[5] else ""
         text += f"{i}. 📦 <b>{item_name}</b>\n   🔢 {quantity}\n"
         if description:
             text += f"   📝 {description}\n"
