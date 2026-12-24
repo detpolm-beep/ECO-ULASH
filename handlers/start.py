@@ -23,9 +23,7 @@ from utils.config import ADMIN_IDS
 router = Router()
 
 ECO_POINTS_LOCATIONS = [
-    {"name": "Stanford School Eco-punkti (Markaziy)", "lat": 41.311081, "lon": 69.240562, "addr": "Toshkent sh., Markaziy filial"},
-    {"name": "Chilonzor Eco-punkti", "lat": 41.2858, "lon": 69.2036, "addr": "Toshkent sh., Chilonzor tumani"},
-    {"name": "Yunusobod Eco-punkti", "lat": 41.3653, "lon": 69.2896, "addr": "Toshkent sh., Yunusobod tumani"},
+    {"name": "Stanford School Eco-punkti", "lat": 41.0725, "lon": 71.8253, "addr": "Namangan viloyati, Chortoq tumani, Stanford School"},
 ]
 
 
