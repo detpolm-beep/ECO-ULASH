@@ -72,8 +72,8 @@ async def don_quantity(message: Message, state: FSMContext):
     await state.update_data(quantity=int(txt))
     await state.set_state(DonationState.photo)
     await message.answer(
-        "📸 Buyumning rasmini yuboring (yoki 'Rasmsiz davom etish' tugmasini bosing):",
-        reply_markup=skip_photo_kb(),
+        "📸 Buyumning rasmini yuboring (majburiy):",
+        reply_markup=cancel_kb(),
     )
 
 
@@ -85,11 +85,9 @@ async def don_photo(message: Message, state: FSMContext):
     await message.answer("📝 Qisqacha tavsif yozing (holati, o'lchami va h.k.):", reply_markup=cancel_kb())
 
 
-@router.message(DonationState.photo, F.text == "⏭ Rasmsiz davom etish")
-async def don_skip_photo(message: Message, state: FSMContext):
-    await state.update_data(photo_id=None)
-    await state.set_state(DonationState.description)
-    await message.answer("📝 Qisqacha tavsif yozing (holati, o'lchami va h.k.):", reply_markup=cancel_kb())
+@router.message(DonationState.photo)
+async def don_photo_required(message: Message):
+    await message.answer("❗ Iltimos, buyumning <b>rasmini</b> yuboring (rasmsiz qabul qilinmaydi):")
 
 
 @router.message(DonationState.description)
