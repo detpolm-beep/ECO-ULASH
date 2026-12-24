@@ -1,589 +1,329 @@
-import re
-import logging
-from datetime import datetime
-
-from aiogram import Router, F, Bot
-from aiogram.types import Message, CallbackQuery, Contact, InlineKeyboardMarkup
-from aiogram.filters import CommandStart, Command
+import os
+import math
+from datetime import date
+from aiogram import Router, F
+from aiogram.filters import CommandStart, CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-
-from database.db import (
-    add_user, get_user, update_user_info, update_user_photo,
-    log_event, get_user_lang, set_user_lang
+from aiogram.types import (
+    Message,
+    CallbackQuery,
+    ReplyKeyboardMarkup,
+    KeyboardButton,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+    FSInputFile,
+    InputMediaPhoto,
 )
-from keyboards.main_kb import main_menu, admin_menu, phone_keyboard, cancel_button, lang_kb, subscribe_kb
-from utils.config import ADMIN_IDS, TELEGRAM_CHANNEL, INSTAGRAM_URL
-from utils.languages import t
+
+from database import pg
+from database.db import add_user
+from utils.config import ADMIN_IDS
 
 router = Router()
-logger = logging.getLogger(__name__)
+
+ECO_POINTS_LOCATIONS = [
+    {"name": "Stanford School Eco-punkti (Markaziy)", "lat": 41.311081, "lon": 69.240562, "addr": "Toshkent sh., Markaziy filial"},
+    {"name": "Chilonzor Eco-punkti", "lat": 41.2858, "lon": 69.2036, "addr": "Toshkent sh., Chilonzor tumani"},
+    {"name": "Yunusobod Eco-punkti", "lat": 41.3653, "lon": 69.2896, "addr": "Toshkent sh., Yunusobod tumani"},
+]
 
 
-class RegisterForm(StatesGroup):
-    first_name = State()
-    last_name = State()
-    phone = State()
-    birth_date = State()
-    age = State()
-    photo = State()
-    region = State()      # Viloyat
-    city = State()        # Shahar
-    address = State()     # Manzil
+def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
 
 
-class VolunteerApplication(StatesGroup):
-    """Volontyorlik anketasi states"""
-    full_name = State()
-    birth_date = State()
-    location = State()
-    phone = State()
-    telegram_username = State()
-    workplace = State()
-    directions = State()
-    has_experience = State()
-    experience_desc = State()
-    motivation = State()
-    time_availability = State()
-    languages = State()
+def main_menu_kb(user_id: int) -> ReplyKeyboardMarkup:
+    rows = [
+        [KeyboardButton(text="🎁 Ehson qilish"), KeyboardButton(text="📋 So'rov yuborish")],
+        [KeyboardButton(text="📦 Buyumlar"), KeyboardButton(text="🌿 Ko'ngilli bo'lish")],
+        [KeyboardButton(text="📊 Mening statistikam"), KeyboardButton(text="🏆 Reyting")],
+        [KeyboardButton(text="🎯 Kunlik Eco-Vazifa"), KeyboardButton(text="🤝 Eco-Do'st")],
+        [KeyboardButton(text="💬 Taklif qutisi"), KeyboardButton(text="📢 Eco-Yangiliklar")],
+        [KeyboardButton(text="📍 Eco-punktlar"), KeyboardButton(text="💡 Bu g'oyaning egalari")],
+        [KeyboardButton(text="📖 Yaratuvchilar Book")],
+    ]
+    if user_id in ADMIN_IDS:
+        rows.append([KeyboardButton(text="🛠 Admin panel")])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
-# ── YORDAMCHI FUNKSIYALAR ─────────────────────────────────────────────────────
+@router.message(F.text == "💡 Bu g'oyaning egalari")
+async def show_idea_owners(message: Message):
+    text = (
+        "💡 <b>EcoUlash — G'oya egalari</b>\n\n"
+        "1️⃣ <b>Bekzod Turg'unovich</b>\n"
+        "🏫 <i>Stanford School direktori</i>\n"
+        "🌱 <i>EcoUlash g'oyasi egasi</i>\n"
+        "Ta'lim va ekologik madaniyatni uyg'unlashtirib, yoshlar orasida "
+        "xayriya, qayta foydalanish va ko'ngillilik harakatini rivojlantirish "
+        "tashabbuskori.\n\n"
+        "2️⃣ <b>Dilraboxon</b>\n"
+        "👑 <i>Stanford School prezidenti</i>\n"
+        "🌱 <i>EcoUlash g'oyasi egasi</i>\n"
+        "Maktab jamoasi va ko'ngillilarni birlashtirib, ijtimoiy-ekologik "
+        "loyihalarni amaliyotga tatbiq etish hamda jamiyatda ijobiy o'zgarish "
+        "yaratish yo'lida faoliyat yuritib kelmoqda."
+    )
+    photo_path = os.path.join("assets", "bekzod.jpg")
+    if os.path.exists(photo_path):
+        await message.answer_photo(photo=FSInputFile(photo_path), caption=text)
+    else:
+        await message.answer(text)
 
-async def check_subscription(bot: Bot, user_id: int) -> bool:
-    try:
-        ch = TELEGRAM_CHANNEL if TELEGRAM_CHANNEL.startswith("@") else "@" + TELEGRAM_CHANNEL
-        member = await bot.get_chat_member(ch, user_id)
-        return member.status not in ("left", "kicked", "banned")
-    except Exception as e:
-        logger.warning("check_subscription error: {}".format(e))
-        return False  # Xato bo'lsa — obuna emas deb hisoblash, sahifa chiqsin
+
+@router.message(F.text == "🏆 Reyting")
+async def show_leaderboard(message: Message):
+    async with pg.connect() as db:
+        async with db.execute(
+            "SELECT full_name, COALESCE(eco_points, 0) AS pts "
+            "FROM users ORDER BY pts DESC, id ASC LIMIT 10"
+        ) as cur:
+            rows = await cur.fetchall()
+
+    if not rows:
+        await message.answer("🏆 Hozircha reyting bo'sh.")
+        return
+
+    lines = ["🏆 <b>Top-10 Eco-faollar reytingi:</b>\n"]
+    medals = ["🥇", "🥈", "🥉"]
+    for i, r in enumerate(rows, 1):
+        prefix = medals[i - 1] if i <= 3 else f"{i}."
+        name = r["full_name"] or "Foydalanuvchi"
+        lines.append(f"{prefix} <b>{name}</b> — {r['pts']} 🌱")
+    await message.answer("\n".join(lines))
 
 
-def get_subscribe_kb(lang: str) -> InlineKeyboardMarkup:
-    return subscribe_kb(lang, TELEGRAM_CHANNEL, INSTAGRAM_URL)
+@router.message(F.text == "📍 Eco-punktlar")
+async def show_eco_points(message: Message):
+    kb = ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="📍 Eng yaqin punktni topish", request_location=True)],
+            [KeyboardButton(text="🏠 Asosiy menyu")],
+        ],
+        resize_keyboard=True,
+    )
+    lines = ["📍 <b>Eco-punktlarimiz:</b>\n"]
+    for p in ECO_POINTS_LOCATIONS:
+        lines.append(f"• <b>{p['name']}</b>\n  {p['addr']}")
+    lines.append("\nEng yaqin punktni aniqlash uchun lokatsiyangizni yuboring:")
+    await message.answer("\n".join(lines), reply_markup=kb)
 
 
-# ── /start ────────────────────────────────────────────────────────────────────
-
-@router.message(Command("reset"))
-async def reset_handler(message: Message, state: FSMContext):
-    """Foydalanuvchini qaytadan ro'yxatdan o'tkazish uchun ma'lumotlarni o'chirish"""
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    
-    # Database dan foydalanuvchini o'chirish
-    from database.db import delete_user
-    await delete_user(message.from_user.id)
-    
-    await state.clear()
+@router.message(F.location)
+async def nearest_eco_point(message: Message):
+    lat = message.location.latitude
+    lon = message.location.longitude
+    nearest = min(ECO_POINTS_LOCATIONS, key=lambda p: _haversine(lat, lon, p["lat"], p["lon"]))
+    dist = _haversine(lat, lon, nearest["lat"], nearest["lon"])
     await message.answer(
-        "🔄 Akkauntingiz o'chirildi!\n\n"
-        "Qaytadan ro'yxatdan o'tish uchun /start bosing.",
-        reply_markup=None
+        f"📍 <b>Sizga eng yaqin Eco-punkt:</b>\n\n"
+        f"🏢 <b>{nearest['name']}</b>\n"
+        f"📌 {nearest['addr']}\n"
+        f"📏 Masofa: ~<b>{dist:.1f} km</b>",
+        reply_markup=main_menu_kb(message.from_user.id),
+    )
+    await message.answer_location(latitude=nearest["lat"], longitude=nearest["lon"])
+
+
+CREATORS_BOOK = [
+    {"img": "1.jpg", "name": "Mashhura Baxodirova", "role": "EcoUlash jamoasi a'zosi — loyiha rivojiga o'z hissasini qo'shgan."},
+    {"img": "2.jpg", "name": "EcoUlash jamoasi a'zosi", "role": "Loyihaning faol ishtirokchisi va qo'llab-quvvatlovchisi."},
+    {"img": "3.jpg", "name": "Hursandbek", "role": "Volontyorlar bilan muloqot va EcoUlash veb-saytiga hissa qo'shuvchi."},
+    {"img": "4.jpg", "name": "Dilraboxon", "role": "Stanford School prezidenti — EcoUlash asosiy g'oya egasi."},
+    {"img": "5.jpg", "name": "EcoUlash jamoasi a'zosi", "role": "Tashkiliy va ijodiy jarayonlarda faol ishtirokchi."},
+    {"img": "6.jpg", "name": "EcoUlash jamoasi a'zosi", "role": "Loyiha rivojiga hissa qo'shgan faol a'zo."},
+    {"img": "7.jpg", "name": "Temur", "role": "EcoUlash asosiy veb-sayt yaratuvchisi."},
+    {"img": "8.jpg", "name": "EcoUlash jamoasi a'zosi", "role": "Loyiha targ'iboti va rivojlanishiga hissa qo'shgan ishtirokchi."},
+    {"img": "9.jpg", "name": "EcoUlash jamoasi a'zosi", "role": "EcoUlash jamoasining faol a'zosi."},
+    {"img": "10.jpg", "name": "Tohirbek", "role": "EcoUlash main bot yaratuvchisi!"},
+]
+
+
+def _book_kb(idx: int) -> InlineKeyboardMarkup:
+    total = len(CREATORS_BOOK)
+    prev_idx = (idx - 1) % total
+    next_idx = (idx + 1) % total
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="⬅️ Oldingi", callback_data=f"book:{prev_idx}"),
+                InlineKeyboardButton(text=f"{idx + 1} / {total}", callback_data="book:noop"),
+                InlineKeyboardButton(text="Keyingi ➡️", callback_data=f"book:{next_idx}"),
+            ]
+        ]
     )
 
 
-@router.message(CommandStart())
-async def start_handler(message: Message, state: FSMContext, bot: Bot):
-    await state.clear()
-    user = message.from_user
-    await add_user(user.id, user.username or "", user.full_name or "")
-    await log_event("start", user.id)
-
-    lang = await get_user_lang(user.id)
-    if not lang:
-        await message.answer(t("uz", "choose_lang"), reply_markup=lang_kb())
-        return
-
-    db_user = await get_user(user.id)
-    phone = db_user["phone"] if db_user else None
-
-    # Ro'yxatdan o'tmaganmi?
-    if not phone:
-        await state.set_state(RegisterForm.first_name)
-        await message.answer(t(lang, "welcome"), reply_markup=cancel_button(lang))
-        return
-
-    photo_id = db_user["photo_id"] if db_user else None
-    if not photo_id:
-        # Obuna tekshirish
-        is_subscribed = await check_subscription(bot, user.id)
-        if not is_subscribed:
-            await message.answer(t(lang, "must_subscribe"), reply_markup=get_subscribe_kb(lang))
-            return
-        await state.set_state(RegisterForm.photo)
-        await message.answer(t(lang, "enter_photo"), reply_markup=cancel_button(lang))
-        return
-
-    # Obuna tekshirish
-    is_subscribed = await check_subscription(bot, user.id)
-    if not is_subscribed:
-        await message.answer(t(lang, "must_subscribe"), reply_markup=get_subscribe_kb(lang))
-        return
-
-    await show_main_menu(message, lang)
+def _book_caption(idx: int) -> str:
+    item = CREATORS_BOOK[idx]
+    return (
+        f"📖 <b>Yaratuvchilar Book ({idx + 1}/{len(CREATORS_BOOK)})</b>\n\n"
+        f"👤 <b>{item['name']}</b>\n"
+        f"✨ {item['role']}"
+    )
 
 
-# ── TIL TANLASH ───────────────────────────────────────────────────────────────
+@router.message(F.text == "📖 Yaratuvchilar Book")
+async def show_creators_book(message: Message):
+    idx = 0
+    path = os.path.join("assets", "creators", CREATORS_BOOK[idx]["img"])
+    await message.answer_photo(
+        photo=FSInputFile(path),
+        caption=_book_caption(idx),
+        reply_markup=_book_kb(idx),
+    )
 
-@router.callback_query(F.data.startswith("lang:"))
-async def set_language(call: CallbackQuery, state: FSMContext, bot: Bot):
-    lang = call.data.split(":")[1]
-    await set_user_lang(call.from_user.id, lang)
-    await call.message.edit_reply_markup(reply_markup=None)
 
-    db_user = await get_user(call.from_user.id)
-    phone = db_user["phone"] if db_user else None
-
-    if not phone:
-        await state.set_state(RegisterForm.first_name)
-        await call.message.answer(t(lang, "welcome"), reply_markup=cancel_button(lang))
+@router.callback_query(F.data.startswith("book:"))
+async def flip_creators_book(call: CallbackQuery):
+    val = call.data.split(":")[1]
+    if val == "noop":
         await call.answer()
         return
-
-    photo_id = db_user["photo_id"] if db_user else None
-    if not photo_id:
-        is_subscribed = await check_subscription(bot, call.from_user.id)
-        if not is_subscribed:
-            await call.message.answer(t(lang, "must_subscribe"), reply_markup=get_subscribe_kb(lang))
-            await call.answer()
-            return
-        await state.set_state(RegisterForm.photo)
-        await call.message.answer(t(lang, "enter_photo"), reply_markup=cancel_button(lang))
-        await call.answer()
-        return
-
-    is_subscribed = await check_subscription(bot, call.from_user.id)
-    if not is_subscribed:
-        await call.message.answer(t(lang, "must_subscribe"), reply_markup=get_subscribe_kb(lang))
-        await call.answer()
-        return
-
-    await show_main_menu(call.message, lang, name=call.from_user.full_name)
+    idx = int(val)
+    path = os.path.join("assets", "creators", CREATORS_BOOK[idx]["img"])
+    await call.message.edit_media(
+        media=InputMediaPhoto(media=FSInputFile(path), caption=_book_caption(idx)),
+        reply_markup=_book_kb(idx),
+    )
     await call.answer()
 
 
-# ── OBUNA TEKSHIRISH ──────────────────────────────────────────────────────────
-
-@router.callback_query(F.data == "check_sub")
-async def check_subscription_callback(call: CallbackQuery, state: FSMContext, bot: Bot):
-    lang = await get_user_lang(call.from_user.id) or "uz"
-
-    await call.message.edit_reply_markup(reply_markup=None)
-    await call.answer(t(lang, "subscribed_ok"), show_alert=True)
-
-    db_user = await get_user(call.from_user.id)
-    photo_id = db_user["photo_id"] if db_user else None
-
-    if not photo_id:
-        await state.set_state(RegisterForm.photo)
-        await call.message.answer(t(lang, "enter_photo"), reply_markup=cancel_button(lang))
-        return
-
-    await show_main_menu(call.message, lang, name=call.from_user.full_name)
-
-
-# ── RO'YXATDAN O'TISH ────────────────────────────────────────────────────────
-
-@router.message(RegisterForm.first_name)
-async def register_first_name(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
-        return
-    await state.update_data(first_name=message.text.strip())
-    await state.set_state(RegisterForm.last_name)
+# ── Eco-Do'st (Referral) ─────────────────────────────────────────────────────
+@router.message(F.text == "🤝 Eco-Do'st")
+async def eco_friend_referral(message: Message):
+    me = await message.bot.get_me()
+    link = f"https://t.me/{me.username}?start=ref_{message.from_user.id}"
     await message.answer(
-        "✅ {}\n\n{}".format(message.text.strip(), t(lang, "enter_lastname")),
-        reply_markup=cancel_button(lang)
+        "🤝 <b>Eco-Do'st dasturi</b>\n\n"
+        "Do'stlaringizni taklif qiling va har bir yangi foydalanuvchi uchun "
+        "<b>+10 🌱 Eco-ball</b> oling!\n\n"
+        f"🔗 Sizning shaxsiy havolangiz:\n<code>{link}</code>"
     )
 
 
-@router.message(RegisterForm.last_name)
-async def register_last_name(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await state.set_state(RegisterForm.first_name)
-        await message.answer(t(lang, "enter_firstname"), reply_markup=cancel_button(lang))
-        return
-    await state.update_data(last_name=message.text.strip())
-    await state.set_state(RegisterForm.phone)
-    await message.answer(t(lang, "enter_phone"), reply_markup=phone_keyboard(lang))
+# ── Kunlik Eco-Vazifa ────────────────────────────────────────────────────────
+DAILY_CHALLENGES = [
+    "Bugun plastik paket o'rniga mato sumka ishlating.",
+    "Uydagi keraksiz 1 ta buyumni ehson qilish uchun ajrating.",
+    "Chiroq va suvni keraksiz vaqtda o'chirib qo'ying.",
+    "Bugun plastik butilka o'rniga ko'p martalik idishdan foydalaning.",
+    "1 ta do'stingizga EcoUlash haqida aytib bering.",
+]
 
 
-@router.message(RegisterForm.phone, F.contact)
-async def register_phone(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    phone = message.contact.phone_number
-    if not phone.startswith("+"):
-        phone = "+" + phone
-    await state.update_data(phone=phone)
-    await state.set_state(RegisterForm.birth_date)
-    await message.answer(t(lang, "enter_birthdate"), reply_markup=cancel_button(lang))
-
-
-@router.message(RegisterForm.phone)
-async def register_phone_text(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
-        return
-    await message.answer(t(lang, "enter_phone"), reply_markup=phone_keyboard(lang))
-
-
-@router.message(RegisterForm.birth_date)
-async def register_birth_date(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
-        return
-    text = message.text.strip()
-    if not re.match(r"^\d{2}\.\d{2}\.\d{4}$", text):
-        await message.answer(t(lang, "invalid_birthdate"), reply_markup=cancel_button(lang))
-        return
-    try:
-        datetime.strptime(text, "%d.%m.%Y")
-    except ValueError:
-        await message.answer(t(lang, "invalid_birthdate"), reply_markup=cancel_button(lang))
-        return
-    await state.update_data(birth_date=text)
-    await state.set_state(RegisterForm.age)
-    await message.answer(t(lang, "enter_age"), reply_markup=cancel_button(lang))
-
-
-@router.message(RegisterForm.age)
-async def register_age(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
-        return
-    text = message.text.strip()
-    if not text.isdigit() or not (1 <= int(text) <= 120):
-        await message.answer(t(lang, "invalid_age"), reply_markup=cancel_button(lang))
-        return
-    age = int(text)
-    await state.update_data(age=age)
-    await state.set_state(RegisterForm.photo)
-    await message.answer(t(lang, "enter_photo"), reply_markup=cancel_button(lang))
-
-
-@router.message(RegisterForm.photo, F.photo)
-async def register_photo(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    photo_id = message.photo[-1].file_id
-    await state.update_data(photo_id=photo_id)
-    await update_user_photo(message.from_user.id, photo_id)
-    
-    # Viloyat so'rash
-    await state.set_state(RegisterForm.region)
-    await message.answer("🏛 Viloyatingizni kiriting:", reply_markup=cancel_button(lang))
-
-
-@router.message(RegisterForm.region)
-async def register_region(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
-        return
-    
-    region = message.text.strip()
-    await state.update_data(region=region)
-    
-    # Shahar so'rash
-    await state.set_state(RegisterForm.city)
-    await message.answer("🏙 Shaharingizni kiriting:", reply_markup=cancel_button(lang))
-
-
-@router.message(RegisterForm.city)
-async def register_city(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
-        return
-    
-    city = message.text.strip()
-    await state.update_data(city=city)
-    
-    # Manzil so'rash
-    await state.set_state(RegisterForm.address)
-    await message.answer("📍 To'liq manzilingizni kiriting:", reply_markup=cancel_button(lang))
-
-
-@router.message(RegisterForm.address)
-async def register_address(message: Message, state: FSMContext, bot: Bot):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
-        return
-    
-    address = message.text.strip()
-    data = await state.get_data()
-    
-    # Ma'lumotlarni database ga saqlash
-    await update_user_info(
-        message.from_user.id,
-        data.get("first_name", ""),
-        data.get("last_name", ""),
-        data.get("phone", ""),
-        data.get("birth_date", ""),
-        data.get("age"),
-        data.get("region", ""),
-        data.get("city", ""),
-        address
+@router.message(F.text == "🎯 Kunlik Eco-Vazifa")
+async def daily_challenge(message: Message):
+    today_idx = date.today().toordinal() % len(DAILY_CHALLENGES)
+    task_text = DAILY_CHALLENGES[today_idx]
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="✅ Bajardim (+5 🌱)", callback_data="challenge:done")]]
     )
-    await log_event("registered", message.from_user.id)
+    await message.answer(
+        f"🎯 <b>Bugungi Eco-Vazifa:</b>\n\n🌱 <i>{task_text}</i>",
+        reply_markup=kb,
+    )
+
+
+@router.callback_query(F.data == "challenge:done")
+async def daily_challenge_done(call: CallbackQuery):
+    uid = call.from_user.id
+    today_str = date.today().isoformat()
+    async with pg.connect() as db:
+        async with db.execute("SELECT last_challenge_date FROM users WHERE user_id = ?", (uid,)) as cur:
+            row = await cur.fetchone()
+        if row and row["last_challenge_date"] == today_str:
+            await call.answer("⏳ Bugungi vazifani allaqachon bajargansiz!", show_alert=True)
+            return
+        await db.execute(
+            "UPDATE users SET eco_points = COALESCE(eco_points, 0) + 5, last_challenge_date = ? WHERE user_id = ?",
+            (today_str, uid),
+        )
+        await db.commit()
+    await call.answer("🎉 +5 🌱 Eco-ball qo'shildi!", show_alert=True)
+    await call.message.edit_text(f"{call.message.text}\n\n✅ <b>Bajarildi (+5 🌱)</b>")
+
+
+# ── Anonim Taklif qutisi ─────────────────────────────────────────────────────
+class FeedbackState(StatesGroup):
+    waiting = State()
+
+
+@router.message(F.text == "💬 Taklif qutisi")
+async def feedback_start(message: Message, state: FSMContext):
+    await state.set_state(FeedbackState.waiting)
+    await message.answer(
+        "💬 <b>Anonim taklif va fikrlar qutisi</b>\n\n"
+        "Fikr yoki taklifingizni yozing (ismingiz adminga ko'rinmaydi).\n"
+        "Bekor qilish: /cancel"
+    )
+
+
+@router.message(FeedbackState.waiting, F.text == "/cancel")
+async def feedback_cancel(message: Message, state: FSMContext):
     await state.clear()
-
-    await message.answer(
-        t(lang, "registered_success",
-          first_name=data.get("first_name", ""),
-          last_name=data.get("last_name", ""),
-          phone=data.get("phone", ""),
-          birth_date=data.get("birth_date", ""),
-          age=data.get("age", "")) + 
-        f"\n🏛 Viloyat: {data.get('region', '')}" +
-        f"\n🏙 Shahar: {data.get('city', '')}" +
-        f"\n📍 Manzil: {address}"
-    )
-
-    # Obuna tekshirish
-    is_subscribed = await check_subscription(bot, message.from_user.id)
-    if not is_subscribed:
-        await message.answer(t(lang, "must_subscribe"), reply_markup=get_subscribe_kb(lang))
-        return
-
-    # QR card yuborish
-    await send_id_card(message, lang, bot=bot)
-
-    await show_main_menu(message, lang)
+    await message.answer("❌ Bekor qilindi.", reply_markup=main_menu_kb(message.from_user.id))
 
 
-@router.message(RegisterForm.photo)
-async def register_photo_wrong(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=cancel_button(lang))
-        return
-    await message.answer(t(lang, "photo_required"), reply_markup=cancel_button(lang))
-
-
-from utils.qr_generator import generate_qr_card
-
-# ── QR CARD ───────────────────────────────────────────────────────────────────
-
-async def send_id_card(message: Message, lang: str, bot: Bot = None):
-    db_user = await get_user(message.from_user.id)
-    if not db_user:
-        return
-    full_name  = db_user["full_name"] or message.from_user.full_name
-    phone      = db_user["phone"] or "-"
-    birth_date = db_user["birth_date"] or "-"
-    age        = db_user["age"] or "-"
-    joined     = str(db_user["joined_at"])[:10] if db_user["joined_at"] else "-"
-    user_id    = message.from_user.id
-    photo_id   = db_user["photo_id"] or ""
-
-    # workplace va location database da bo'lsa olish
-    workplace = ""
-    location  = ""
-    try:
-        workplace = db_user["workplace"] or ""
-    except Exception:
-        pass
-    try:
-        location = db_user["address"] or db_user["city"] or ""
-    except Exception:
-        pass
-
-    # Bot token
-    from utils.config import BOT_TOKEN
-    bot_token = BOT_TOKEN
-
-    try:
-        verify_url = f"https://ecoulashuz.netlify.app/?id={user_id}"
-        card_buf = generate_qr_card(
-            user_id, full_name, phone, birth_date, age, joined,
-            photo_id=photo_id,
-            workplace=workplace,
-            location=location,
-            bot_token=bot_token
-        )
-        caption = t(lang, "id_card_caption",
-                    full_name=full_name, phone=phone,
-                    birth_date=birth_date, age=age,
-                    joined=joined, user_id=user_id)
-        from aiogram.types import BufferedInputFile, InlineKeyboardButton
-        from aiogram.utils.keyboard import InlineKeyboardBuilder
-        builder = InlineKeyboardBuilder()
-        # Vertikal qator - har biri alohida qatorda
-        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulashuz.netlify.app"))
-        builder.row(InlineKeyboardButton(text="✅ Guvohnoma", url=verify_url))
-        await message.answer_photo(
-            photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
-            caption=caption,
-            reply_markup=builder.as_markup()
-        )
-    except Exception as e:
-        logger.warning("QR card error: {}".format(e))
-
-
-# ── ASOSIY MENYU ─────────────────────────────────────────────────────────────
-
-async def show_main_menu(message: Message, lang: str, name: str = None):
-    user_name = name or message.from_user.full_name
-    is_adm = message.from_user.id in ADMIN_IDS
-    await message.answer(
-        t(lang, "welcome_back", name=user_name),
-        reply_markup=main_menu(lang, is_admin=is_adm)
-    )
-
-
-# ── ADMIN PANEL TUGMASI ───────────────────────────────────────────────────────
-
-@router.message(F.text == "⚙️ Admin panel")
-async def open_admin_panel(message: Message):
-    if message.from_user.id not in ADMIN_IDS:
-        return
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    await message.answer(
-        "⚙️ <b>Admin panel</b>\n\nQuyidagi bo'limlardan birini tanlang:",
-        reply_markup=admin_menu(lang)
-    )
-
-
-# ── TIL O'ZGARTIRISH ─────────────────────────────────────────────────────────
-
-@router.message(F.text.in_(["🌐 Tilni o'zgartirish", "🌐 Изменить язык", "🌐 Change language"]))
-async def change_language(message: Message):
-    await message.answer(t("uz", "choose_lang"), reply_markup=lang_kb())
-
-
-# ── ASOSIY MENYU TUGMASI ──────────────────────────────────────────────────────
-
-@router.message(F.text.in_(["🏠 Asosiy menyu", "🏠 Главное меню", "🏠 Main menu"]))
-async def back_to_main(message: Message):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    await show_main_menu(message, lang)
-
-
-# ── PROFIL ────────────────────────────────────────────────────────────────────
-
-@router.message(F.text.in_(["👤 Mening profilim", "👤 Мой профиль", "👤 My profile"]))
-async def profile_handler(message: Message, bot: Bot):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    db_user = await get_user(message.from_user.id)
-
-    if not db_user:
-        await message.answer(t(lang, "profile_no_photo"), reply_markup=main_menu(lang))
-        return
-
-    full_name = db_user["full_name"] or message.from_user.full_name
-    phone = db_user["phone"] or "-"
-    birth_date = db_user["birth_date"] or "-"
-    age = db_user["age"] or "-"
-    joined = str(db_user["joined_at"])[:10] if db_user["joined_at"] else "-"
-    photo_id = db_user["photo_id"]
-    user_id = message.from_user.id
-
-    text = t(lang, "profile",
-             full_name=full_name, phone=phone,
-             birth_date=birth_date, age=age, joined=joined)
-
-    # Profil rasmi
-    if photo_id:
-        await message.answer_photo(photo=photo_id, caption=text, reply_markup=main_menu(lang))
-    else:
-        await message.answer(text, reply_markup=main_menu(lang))
-
-    # QR card
-    try:
-        from utils.config import BOT_TOKEN
-        verify_url = f"https://ecoulashuz.netlify.app/?id={user_id}"
-
-        # workplace va location
-        workplace = ""
-        location  = ""
+@router.message(FeedbackState.waiting)
+async def feedback_send(message: Message, state: FSMContext):
+    await state.clear()
+    for aid in ADMIN_IDS:
         try:
-            workplace = db_user["workplace"] or ""
+            await message.bot.send_message(
+                chat_id=aid,
+                text=f"💬 <b>Yangi anonim taklif:</b>\n\n{message.text}",
+            )
         except Exception:
             pass
-        try:
-            location = db_user["address"] or db_user["city"] or ""
-        except Exception:
-            pass
-
-        card_buf = generate_qr_card(
-            user_id, full_name, phone, birth_date, age, joined,
-            photo_id   = photo_id or "",
-            workplace  = workplace,
-            location   = location,
-            bot_token  = BOT_TOKEN
-        )
-        caption = t(lang, "id_card_caption",
-                    full_name=full_name, phone=phone,
-                    birth_date=birth_date, age=age,
-                    joined=joined, user_id=user_id)
-        from aiogram.types import BufferedInputFile, InlineKeyboardButton
-        from aiogram.utils.keyboard import InlineKeyboardBuilder
-        builder = InlineKeyboardBuilder()
-        # Vertikal qator - har biri alohida qatorda
-        builder.row(InlineKeyboardButton(text="🌐 Saytga o'tish", url="https://ecoulashuz.netlify.app"))
-        builder.row(InlineKeyboardButton(text="✅ Guvohnoma", url=verify_url))
-        await message.answer_photo(
-            photo=BufferedInputFile(card_buf.read(), filename="ecoulash_id.png"),
-            caption=caption,
-            reply_markup=builder.as_markup()
-        )
-    except Exception as e:
-        logger.warning("Profile QR card error: {}".format(e))
+    await message.answer("✅ Taklifingiz anonim tarzda adminga yuborildi!", reply_markup=main_menu_kb(message.from_user.id))
 
 
-# ── SAYT ─────────────────────────────────────────────────────────────────────
-
-@router.message(F.text.in_(["🌍 ecoulash.uz saytiga o'tish", "🌍 Перейти на ecoulash.uz", "🌍 Visit ecoulash.uz"]))
-async def website_handler(message: Message):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    from aiogram.utils.keyboard import InlineKeyboardBuilder
-    from aiogram.types import InlineKeyboardButton
-    builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text="🌍 ecoulash.uz", url="https://ecoulash.uz"))
+# ── Eco-Yangiliklar obunasi ──────────────────────────────────────────────────
+@router.message(F.text == "📢 Eco-Yangiliklar")
+async def news_sub_menu(message: Message):
+    uid = message.from_user.id
+    async with pg.connect() as db:
+        async with db.execute("SELECT COALESCE(news_sub, 1) AS sub FROM users WHERE user_id = ?", (uid,)) as cur:
+            row = await cur.fetchone()
+    is_sub = bool(row["sub"]) if row else True
+    status = "🔔 Yoqilgan" if is_sub else "🔕 O'chirilgan"
+    btn_text = "🔕 Obunani o'chirish" if is_sub else "🔔 Obuna bo'lish"
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text=btn_text, callback_data="news:toggle")]]
+    )
     await message.answer(
-        "🌍 <b>EcoUlash rasmiy sayti</b>\n\nQuyidagi tugmani bosing:",
-        reply_markup=builder.as_markup()
+        f"📢 <b>Eco-Yangiliklar obunasi</b>\n\nHolat: <b>{status}</b>\n"
+        "Ekologik aksiyalar va shanbaliklar haqida xabardor bo'lib turing.",
+        reply_markup=kb,
     )
 
 
-# ── HAQIDA ────────────────────────────────────────────────────────────────────
-
-@router.message(F.text.in_(["ℹ️ Loyiha haqida", "ℹ️ О проекте", "ℹ️ About project"]))
-async def about_handler(message: Message):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    await message.answer(t(lang, "about"), reply_markup=main_menu(lang))
-
-
-# ── ALOQA ─────────────────────────────────────────────────────────────────────
-
-@router.message(F.text.in_(["📞 Aloqa", "📞 Контакты", "📞 Contact"]))
-async def contact_handler(message: Message):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    await message.answer(t(lang, "contact"), reply_markup=main_menu(lang))
+@router.callback_query(F.data == "news:toggle")
+async def news_sub_toggle(call: CallbackQuery):
+    uid = call.from_user.id
+    async with pg.connect() as db:
+        async with db.execute("SELECT COALESCE(news_sub, 1) AS sub FROM users WHERE user_id = ?", (uid,)) as cur:
+            row = await cur.fetchone()
+        new_val = 0 if (row and row["sub"]) else 1
+        await db.execute("UPDATE users SET news_sub = ? WHERE user_id = ?", (new_val, uid))
+        await db.commit()
+    status = "🔔 Yoqildi" if new_val else "🔕 O'chirildi"
+    await call.answer(f"Eco-Yangiliklar: {status}", show_alert=True)
+    await call.message.edit_text(f"📢 <b>Eco-Yangiliklar obunasi</b>\n\nHolat: <b>{status}</b>")
 
 
-# ── YORDAM ────────────────────────────────────────────────────────────────────
-
-@router.message(Command("help"))
-async def help_handler(message: Message):
-    lang = await get_user_lang(message.from_user.id) or "uz"
+@router.message(CommandStart())
+async def cmd_start(message: Message):
+    u = message.from_user
+    await add_user(u.id, u.username or "", u.full_name or "")
     await message.answer(
-        "🆘 <b>Yordam / Help</b>\n\n/start — Botni qayta ishga tushirish\n/help — Yordam",
-        reply_markup=main_menu(lang)
+        f"Assalomu alaykum, <b>{u.full_name}</b>!\nEcoUlash botiga xush kelibsiz.",
+        reply_markup=main_menu_kb(u.id),
     )
