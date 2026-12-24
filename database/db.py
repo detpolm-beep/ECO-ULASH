@@ -30,6 +30,7 @@ async def init_db():
             ("eco_points", "INTEGER DEFAULT 0"),
             ("last_challenge_date", "TEXT"),
             ("news_sub", "INTEGER DEFAULT 1"),
+            ("referred_by", "BIGINT"),
         ]:
             try:
                 await db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS {} {}".format(col, coltype))
