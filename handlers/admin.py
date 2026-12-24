@@ -184,17 +184,19 @@ async def admin_items(message: Message):
         return
     async with pg.connect() as db:
         async with db.execute(
-            "SELECT id, item_name, quantity, description FROM donations WHERE status='pending' ORDER BY id DESC LIMIT 15"
+            "SELECT id, item_name, quantity, description, photo_id FROM donations WHERE status='pending' ORDER BY id DESC LIMIT 10"
         ) as cur:
             rows = await cur.fetchall()
     if not rows:
         await message.answer("📦 Hozircha mavjud buyumlar yo'q.")
         return
-    lines = ["📦 <b>Mavjud buyumlar (pending):</b>\n"]
     for r in rows:
-        desc = f" — {r['description']}" if r["description"] else ""
-        lines.append(f"#{r['id']} <b>{r['item_name']}</b> ({r['quantity']} dona){desc}")
-    await message.answer("\n".join(lines))
+        desc = f"\n📝 {r['description']}" if r["description"] else ""
+        caption = f"📦 <b>#{r['id']} {r['item_name']}</b> ({r['quantity']} dona){desc}"
+        if r["photo_id"]:
+            await message.answer_photo(photo=r["photo_id"], caption=caption)
+        else:
+            await message.answer(caption)
 
 
 @router.message(F.text == "🌿 Ko'ngillilar")
