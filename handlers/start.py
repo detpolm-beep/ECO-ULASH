@@ -202,12 +202,20 @@ async def flip_creators_book(call: CallbackQuery):
 # ── Eco-Do'st (Referral) ─────────────────────────────────────────────────────
 @router.message(F.text == "🤝 Eco-Do'st")
 async def eco_friend_referral(message: Message):
+    uid = message.from_user.id
     me = await message.bot.get_me()
-    link = f"https://t.me/{me.username}?start=ref_{message.from_user.id}"
+    link = f"https://t.me/{me.username}?start=ref_{uid}"
+    async with pg.connect() as db:
+        async with db.execute("SELECT COUNT(*) AS c FROM users WHERE referred_by = ?", (uid,)) as cur:
+            row = await cur.fetchone()
+    invited = row["c"] if row else 0
+    earned = invited * 10
     await message.answer(
-        "🤝 <b>Eco-Do'st dasturi</b>\n\n"
-        "Do'stlaringizni taklif qiling va har bir yangi foydalanuvchi uchun "
-        "<b>+10 🌱 Eco-ball</b> oling!\n\n"
+        "🤝 <b>Eco-Do'st dasturi</b>\n"
+        "_____________________________\n\n"
+        f"👥 Taklif qilgan do'stlaringiz: <b>{invited} ta</b>\n"
+        f"🌱 Ulardan olingan ball: <b>+{earned}</b>\n\n"
+        "Har bir yangi do'stingiz uchun <b>+10 🌱 Eco-ball</b> olasiz!\n\n"
         f"🔗 Sizning shaxsiy havolangiz:\n<code>{link}</code>"
     )
 
