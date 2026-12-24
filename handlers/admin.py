@@ -1,247 +1,313 @@
-﻿from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
+from aiogram import Router, F, Bot
+from aiogram.filters import Command
+from aiogram.types import (
+    Message,
+    CallbackQuery,
+    ReplyKeyboardMarkup,
+    KeyboardButton,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+)
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.filters import Command
-from aiogram import Bot
 
-from database.db import (
-    get_stats, get_all_users, get_all_active_user_ids,
-    get_donations, get_requests, get_all_volunteers, log_event, get_user_lang
-)
-from keyboards.main_kb import admin_menu, main_menu, broadcast_target_kb, confirm_kb
 from utils.config import ADMIN_IDS
+from database import pg
 
 router = Router()
+
+
+class BroadcastState(StatesGroup):
+    waiting_for_message = State()
 
 
 def is_admin(user_id: int) -> bool:
     return user_id in ADMIN_IDS
 
 
-class BroadcastForm(StatesGroup):
-    target = State()
-    message_text = State()
-    confirm = State()
+def admin_menu_kb() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="📊 Statistika"), KeyboardButton(text="👥 Foydalanuvchilar")],
+            [KeyboardButton(text="🙋‍♀️ Volontyorlar bo'lmoqchilar")],
+            [KeyboardButton(text="🎁 Ehsonlar"), KeyboardButton(text="📋 So'rovlar")],
+            [KeyboardButton(text="📦 Buyumlar"), KeyboardButton(text="🌿 Ko'ngillilar")],
+            [KeyboardButton(text="📢 Hammaga xabar")],
+            [KeyboardButton(text="🏠 Asosiy menyu")],
+        ],
+        resize_keyboard=True,
+    )
 
 
 @router.message(Command("admin"))
-async def admin_panel(message: Message):
+@router.message(F.text == "🛠 Admin panel")
+async def cmd_admin(message: Message, state: FSMContext):
     if not is_admin(message.from_user.id):
-        await message.answer("❌ Ruxsat yo'q!")
+        await message.answer("⛔ Sizda admin huquqi yo'q.")
         return
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    stats = await get_stats()
-    await message.answer(
-        f"⚙️ <b>Admin Panel</b>\n\n"
-        f"👥 Foydalanuvchilar: <b>{stats['total_users']}</b>\n"
-        f"♻️ Ehsonlar: <b>{stats['total_donations']}</b>\n"
-        f"🤲 So'rovlar: <b>{stats['total_requests']}</b>\n"
-        f"🙋 Ko'ngillilar: <b>{stats['total_volunteers']}</b>",
-        reply_markup=admin_menu(lang)
-    )
+    await state.clear()
+    await message.answer("🛠 <b>Admin panel</b>\nKerakli bo'limni tanlang:", reply_markup=admin_menu_kb())
 
 
 @router.message(F.text == "📊 Statistika")
 async def admin_stats(message: Message):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    stats = await get_stats()
-    await message.answer(
-        f"📊 <b>Statistika</b>\n\n"
-        f"👥 Jami: <b>{stats['total_users']}</b>\n"
-        f"🆕 Bugun: <b>{stats['new_users_today']}</b>\n\n"
-        f"♻️ Ehsonlar: <b>{stats['total_donations']}</b>\n"
-        f"⏳ Kutayotgan: <b>{stats['pending_donations']}</b>\n\n"
-        f"🤲 So'rovlar: <b>{stats['total_requests']}</b>\n"
-        f"⏳ Kutayotgan: <b>{stats['pending_requests']}</b>\n\n"
-        f"🙋 Ko'ngillilar: <b>{stats['total_volunteers']}</b>",
-        reply_markup=admin_menu(lang) if is_admin(message.from_user.id) else main_menu(lang)
+    if not is_admin(message.from_user.id):
+        return
+    async with pg.connect() as db:
+        async with db.execute("SELECT COUNT(*) AS c FROM users") as cur:
+            users_count = (await cur.fetchone())["c"]
+        async with db.execute("SELECT COUNT(*) AS c FROM donations") as cur:
+            donations_count = (await cur.fetchone())["c"]
+        async with db.execute("SELECT COUNT(*) AS c FROM requests") as cur:
+            requests_count = (await cur.fetchone())["c"]
+        async with db.execute("SELECT COUNT(*) AS c FROM volunteers") as cur:
+            volunteers_count = (await cur.fetchone())["c"]
+        async with db.execute("SELECT COUNT(*) AS c FROM volunteer_applications WHERE status='pending'") as cur:
+            pending_apps = (await cur.fetchone())["c"]
+
+    text = (
+        "📊 <b>Bot statistikasi</b>\n\n"
+        f"👥 Foydalanuvchilar: <b>{users_count}</b>\n"
+        f"🎁 Ehsonlar: <b>{donations_count}</b>\n"
+        f"📋 So'rovlar: <b>{requests_count}</b>\n"
+        f"🌿 Ko'ngillilar: <b>{volunteers_count}</b>\n"
+        f"🙋‍♀️ Kutilayotgan arizalar: <b>{pending_apps}</b>"
     )
+    await message.answer(text)
 
 
 @router.message(F.text == "👥 Foydalanuvchilar")
 async def admin_users(message: Message):
     if not is_admin(message.from_user.id):
         return
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    users = await get_all_users()
-    if not users:
-        await message.answer("Foydalanuvchilar yo'q.", reply_markup=admin_menu(lang))
+    async with pg.connect() as db:
+        async with db.execute(
+            "SELECT user_id, full_name, username, phone FROM users ORDER BY id DESC LIMIT 15"
+        ) as cur:
+            rows = await cur.fetchall()
+    if not rows:
+        await message.answer("👥 Hozircha foydalanuvchilar yo'q.")
         return
-    lines = [f"👥 Foydalanuvchilar: {len(users)} ta\n"]
-    for i, row in enumerate(users[:30], 1):
-        uid, uname, fname, phone, birth_date, age = row
-        un = f"@{uname}" if uname else "-"
-        ph = phone if phone else "-"
-        bd = birth_date if birth_date else "-"
-        ag = str(age) if age else "-"
-        lines.append(f"{i}. {fname} | {ph} | {bd} | {ag} yosh | {un}")
-    if len(users) > 30:
-        lines.append(f"...va yana {len(users) - 30} ta")
-    await message.answer("\n".join(lines), reply_markup=admin_menu(lang))
+    lines = ["👥 <b>Oxirgi 15 ta foydalanuvchi:</b>\n"]
+    for i, r in enumerate(rows, 1):
+        name = r["full_name"] or "Nomsiz"
+        uname = f"@{r['username']}" if r["username"] else "—"
+        phone = r["phone"] or "—"
+        lines.append(f"{i}. <b>{name}</b> ({uname}) | <code>{r['user_id']}</code> | {phone}")
+    await message.answer("\n".join(lines))
 
 
-@router.message(F.text == "📝 Ro'yxatdan o'tganlar")
-async def admin_registered(message: Message):
+@router.message(F.text.contains("Volontyorlar bo'lmoqchilar"))
+async def admin_volunteer_apps(message: Message):
     if not is_admin(message.from_user.id):
         return
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    users = await get_all_users()
-    registered = [u for u in users if u[3]]
-    if not registered:
-        await message.answer("Ro'yxatdan o'tganlar yo'q.", reply_markup=admin_menu(lang))
+    async with pg.connect() as db:
+        async with db.execute(
+            "SELECT id, full_name, phone, location, directions, status FROM volunteer_applications ORDER BY id DESC LIMIT 10"
+        ) as cur:
+            rows = await cur.fetchall()
+    if not rows:
+        await message.answer("🙋‍♀️ Hozircha volontyorlikka arizalar yo'q.")
         return
-    lines = [f"📝 Ro'yxatdan o'tganlar: {len(registered)} ta\n"]
-    for i, row in enumerate(registered[:30], 1):
-        uid, uname, fname, phone, birth_date, age = row
-        un = f"@{uname}" if uname else "-"
-        bd = birth_date if birth_date else "-"
-        ag = str(age) if age else "-"
-        lines.append(f"{i}. {fname} | {phone} | {bd} | {ag} yosh | {un}")
-    if len(registered) > 30:
-        lines.append(f"...va yana {len(registered) - 30} ta")
-    await message.answer("\n".join(lines), reply_markup=admin_menu(lang))
+    lines = ["🙋‍♀️ <b>Volontyor bo'lmoqchilar (oxirgi 10 ta):</b>\n"]
+    for r in rows:
+        lines.append(
+            f"#{r['id']} <b>{r['full_name']}</b>\n"
+            f"📍 {r['location']} | 📞 {r['phone']}\n"
+            f"🎯 {r['directions']} | Holat: <i>{r['status']}</i>"
+        )
+    await message.answer("\n\n".join(lines))
 
 
 @router.message(F.text == "🎁 Ehsonlar")
 async def admin_donations(message: Message):
     if not is_admin(message.from_user.id):
         return
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    donations = await get_donations()
-    if not donations:
-        await message.answer("Ehsonlar yo'q.", reply_markup=admin_menu(lang))
+    async with pg.connect() as db:
+        async with db.execute(
+            "SELECT id, donor_id, item_name, quantity, status FROM donations ORDER BY id DESC LIMIT 15"
+        ) as cur:
+            rows = await cur.fetchall()
+    if not rows:
+        await message.answer("🎁 Hozircha ehsonlar yo'q.")
         return
-    lines = [f"🎁 Ehsonlar: {len(donations)} ta\n"]
-    for i, d in enumerate(donations[:20], 1):
-        lines.append(f"{i}. {d[2]} — {d[3]} dona | {d[5]}")
-    await message.answer("\n".join(lines), reply_markup=admin_menu(lang))
+    lines = ["🎁 <b>Oxirgi 15 ta ehson:</b>\n"]
+    for r in rows:
+        lines.append(
+            f"#{r['id']} <b>{r['item_name']}</b> ({r['quantity']} dona) — "
+            f"ID: <code>{r['donor_id']}</code> [{r['status']}]"
+        )
+    await message.answer("\n".join(lines))
 
 
 @router.message(F.text == "📋 So'rovlar")
 async def admin_requests(message: Message):
     if not is_admin(message.from_user.id):
         return
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    requests = await get_requests()
-    if not requests:
-        await message.answer("So'rovlar yo'q.", reply_markup=admin_menu(lang))
+    async with pg.connect() as db:
+        async with db.execute(
+            "SELECT id, user_id, item_name, quantity, description, status FROM requests ORDER BY id DESC LIMIT 15"
+        ) as cur:
+            rows = await cur.fetchall()
+    if not rows:
+        await message.answer("📋 Hozircha so'rovlar yo'q.")
         return
-    lines = [f"📋 So'rovlar: {len(requests)} ta\n"]
-    for i, r in enumerate(requests[:20], 1):
-        lines.append(f"{i}. {r[2]} — {r[3]} dona | {r[5]}")
-    await message.answer("\n".join(lines), reply_markup=admin_menu(lang))
+    lines = ["📋 <b>Oxirgi 15 ta so'rov:</b>\n"]
+    for r in rows:
+        desc = f"\n{r['description']}" if r["description"] else ""
+        lines.append(
+            f"#{r['id']} <b>{r['item_name']}</b> ({r['quantity']} dona) — "
+            f"ID: <code>{r['user_id']}</code> [{r['status']}]{desc}"
+        )
+    await message.answer("\n\n".join(lines))
 
 
-@router.message(F.text == "Kongillilar royxati")
+@router.message(F.text == "📦 Buyumlar")
+async def admin_items(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    async with pg.connect() as db:
+        async with db.execute(
+            "SELECT id, item_name, quantity, description FROM donations WHERE status='pending' ORDER BY id DESC LIMIT 15"
+        ) as cur:
+            rows = await cur.fetchall()
+    if not rows:
+        await message.answer("📦 Hozircha mavjud buyumlar yo'q.")
+        return
+    lines = ["📦 <b>Mavjud buyumlar (pending):</b>\n"]
+    for r in rows:
+        desc = f" — {r['description']}" if r["description"] else ""
+        lines.append(f"#{r['id']} <b>{r['item_name']}</b> ({r['quantity']} dona){desc}")
+    await message.answer("\n".join(lines))
+
+
+@router.message(F.text == "🌿 Ko'ngillilar")
 async def admin_volunteers(message: Message):
     if not is_admin(message.from_user.id):
         return
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    volunteers = await get_all_volunteers()
-    if not volunteers:
-        await message.answer("Ko'ngillilar yo'q.", reply_markup=admin_menu(lang))
+    async with pg.connect() as db:
+        async with db.execute(
+            "SELECT v.user_id, u.full_name, v.skills, v.availability "
+            "FROM volunteers v LEFT JOIN users u ON v.user_id = u.user_id "
+            "ORDER BY v.id DESC LIMIT 15"
+        ) as cur:
+            rows = await cur.fetchall()
+    if not rows:
+        await message.answer("🌿 Hozircha ro'yxatdan o'tgan ko'ngillilar yo'q.")
         return
-    lines = [f"🙋 Ko'ngillilar: {len(volunteers)} ta\n"]
-    for i, v in enumerate(volunteers, 1):
-        uid, fname, phone, skills, avail = v
-        nomalum = "Noma'lum"
-        lines.append(f"{i}. {fname or nomalum}\n   📱 {phone or '-'}\n   💪 {skills}\n   ⏰ {avail}\n")
-    await message.answer("\n".join(lines), reply_markup=admin_menu(lang))
+    lines = ["🌿 <b>Ko'ngillilar ro'yxati:</b>\n"]
+    for i, r in enumerate(rows, 1):
+        name = r["full_name"] or f"ID {r['user_id']}"
+        lines.append(f"{i}. <b>{name}</b> | Ko'nikma: {r['skills'] or '—'} | Vaqt: {r['availability'] or '—'}")
+    await message.answer("\n".join(lines))
 
 
-# ── BROADCAST ─────────────────────────────────────────────────────────────────
-
-@router.message(F.text == "📢 Xabar yuborish")
-async def broadcast_start(message: Message, state: FSMContext):
+@router.message(F.text == "📢 Hammaga xabar")
+async def admin_broadcast_start(message: Message, state: FSMContext):
     if not is_admin(message.from_user.id):
         return
-    await state.set_state(BroadcastForm.target)
-    await message.answer("Kimga yubormoqchisiz?", reply_markup=broadcast_target_kb())
-
-
-@router.callback_query(F.data.startswith("broadcast_"))
-async def broadcast_target_selected(callback: CallbackQuery, state: FSMContext):
-    if not is_admin(callback.from_user.id):
-        await callback.answer("Ruxsat yo'q!")
-        return
-    target = callback.data.replace("broadcast_", "")
-    if target == "cancel":
-        await state.clear()
-        await callback.message.edit_text("❌ Bekor qilindi.")
-        lang = await get_user_lang(callback.from_user.id) or "uz"
-        await callback.message.answer("Admin panel:", reply_markup=admin_menu(lang))
-        await callback.answer()
-        return
-    await state.update_data(target=target)
-    await state.set_state(BroadcastForm.message_text)
-    await callback.message.edit_text("📝 Xabar matnini kiriting:")
-    await callback.answer()
-
-
-@router.message(BroadcastForm.message_text)
-async def broadcast_message(message: Message, state: FSMContext):
-    if not is_admin(message.from_user.id):
-        return
-    await state.update_data(message_text=message.text or message.caption or "")
-    data = await state.get_data()
-    target_text = "Hamma" if data["target"] == "all" else "Ko'ngillilar"
-    await state.set_state(BroadcastForm.confirm)
-    lang = await get_user_lang(message.from_user.id) or "uz"
+    await state.set_state(BroadcastState.waiting_for_message)
     await message.answer(
-        f"Kimga: {target_text}\n\nMatn:\n{message.text}\n\nTasdiqlaysizmi?",
-        reply_markup=confirm_kb("broadcast", lang)
+        "📢 Barcha foydalanuvchilarga yuboriladigan xabarni yozing.\n"
+        "Bekor qilish uchun /cancel yuboring."
     )
 
 
-@router.callback_query(F.data == "confirm_broadcast")
-async def broadcast_confirmed(callback: CallbackQuery, state: FSMContext, bot: Bot):
-    if not is_admin(callback.from_user.id):
-        await callback.answer("Ruxsat yo'q!")
-        return
-    data = await state.get_data()
+@router.message(BroadcastState.waiting_for_message, Command("cancel"))
+async def admin_broadcast_cancel(message: Message, state: FSMContext):
     await state.clear()
-    text = data.get("message_text", "")
-    user_ids = await get_all_active_user_ids()
-    await callback.message.edit_text(f"⏳ Yuborilmoqda... 0/{len(user_ids)}")
-    sent = 0
-    failed = 0
-    for uid in user_ids:
+    await message.answer("❌ Xabar yuborish bekor qilindi.", reply_markup=admin_menu_kb())
+
+
+@router.message(BroadcastState.waiting_for_message)
+async def admin_broadcast_send(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        return
+    await state.clear()
+    async with pg.connect() as db:
+        async with db.execute("SELECT user_id FROM users") as cur:
+            rows = await cur.fetchall()
+
+    sent, failed = 0, 0
+    for r in rows:
         try:
-            await bot.send_message(chat_id=uid, text=f"📢 EcoUlash:\n\n{text}")
+            await message.copy_to(chat_id=r["user_id"])
             sent += 1
         except Exception:
             failed += 1
-    await log_event("broadcast", callback.from_user.id, f"sent={sent}")
-    lang = await get_user_lang(callback.from_user.id) or "uz"
-    await callback.message.answer(
-        f"✅ Yuborildi!\n✅ Muvaffaqiyatli: {sent}\n❌ Xato: {failed}",
-        reply_markup=admin_menu(lang)
+
+    await message.answer(
+        f"✅ Xabar yuborildi!\nYuborildi: <b>{sent}</b>\nXatolik: <b>{failed}</b>",
+        reply_markup=admin_menu_kb(),
     )
-    await callback.answer()
 
 
-@router.callback_query(F.data == "cancel_broadcast")
-async def broadcast_cancelled(callback: CallbackQuery, state: FSMContext):
+@router.message(F.text == "🏠 Asosiy menyu")
+async def admin_back_to_main(message: Message, state: FSMContext):
     await state.clear()
-    await callback.message.edit_text("❌ Bekor qilindi.")
-    lang = await get_user_lang(callback.from_user.id) or "uz"
-    await callback.message.answer("Admin panel:", reply_markup=admin_menu(lang))
-    await callback.answer()
+    from handlers.start import main_menu_kb
+    await message.answer("🏠 Asosiy menyu:", reply_markup=main_menu_kb(message.from_user.id))
 
 
-@router.message(Command("import_ids"))
-async def import_ids(message: Message):
-    """Admin: /import_ids 123 456 789 — qo'lda foydalanuvchi ID'larini bazaga qo'shish."""
-    if not is_admin(message.from_user.id):
+async def notify_admins(bot: Bot, text: str, kind: str, item_id: int, photo_id: str = None):
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"adm:approve:{kind}:{item_id}"),
+                InlineKeyboardButton(text="❌ Rad etish", callback_data=f"adm:reject:{kind}:{item_id}"),
+            ]
+        ]
+    )
+    for aid in ADMIN_IDS:
+        try:
+            if photo_id:
+                await bot.send_photo(chat_id=aid, photo=photo_id, caption=text, reply_markup=kb)
+            else:
+                await bot.send_message(chat_id=aid, text=text, reply_markup=kb)
+        except Exception:
+            pass
+
+
+@router.callback_query(F.data.startswith("adm:"))
+async def admin_inline_action(call: CallbackQuery):
+    if not is_admin(call.from_user.id):
+        await call.answer("⛔ Ruxsat yo'q", show_alert=True)
         return
-    import re
-    from database.db import add_user
-    text = (message.text or "").partition(" ")[2]
-    ids = sorted({int(x) for x in re.findall(r"\d{5,15}", text)})
-    if not ids:
-        await message.answer("Foydalanish: /import_ids 111111111 222222222 ...")
+    _, action, kind, raw_id = call.data.split(":")
+    item_id = int(raw_id)
+    new_status = "approved" if action == "approve" else "rejected"
+
+    table = {"donation": "donations", "request": "requests"}.get(kind)
+    if not table:
+        await call.answer("Noma'lum tur", show_alert=True)
         return
-    for uid in ids:
-        await add_user(uid, None, None)
-    await message.answer("✅ {} ta ID qo'shildi (mavjudlari o'zgarmadi).".format(len(ids)))
+
+    user_col = "donor_id" if kind == "donation" else "user_id"
+    async with pg.connect() as db:
+        await db.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (new_status, item_id))
+        async with db.execute(f"SELECT {user_col} AS uid, item_name FROM {table} WHERE id = ?", (item_id,)) as cur:
+            row = await cur.fetchone()
+        if row and action == "approve":
+            pts = 15 if kind == "donation" else 5
+            await db.execute(
+                "UPDATE users SET eco_points = COALESCE(eco_points, 0) + ? WHERE user_id = ?",
+                (pts, row["uid"]),
+            )
+        await db.commit()
+
+    badge = "✅ Tasdiqlandi" if action == "approve" else "❌ Rad etildi"
+    if call.message.caption is not None:
+        await call.message.edit_caption(caption=f"{call.message.caption}\n\n<b>{badge}</b>")
+    else:
+        await call.message.edit_text(text=f"{call.message.text}\n\n<b>{badge}</b>")
+
+    if row:
+        try:
+            msg = (
+                f"🎉 Sizning <b>{row['item_name']}</b> (#{item_id}) arizangiz <b>{badge}</b>!"
+                + (" (+15 🌱 Eco-ball)" if action == "approve" and kind == "donation" else "")
+            )
+            await call.bot.send_message(chat_id=row["uid"], text=msg)
+        except Exception:
+            pass
+    await call.answer(badge)
