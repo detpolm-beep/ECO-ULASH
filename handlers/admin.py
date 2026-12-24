@@ -277,15 +277,16 @@ async def admin_inline_action(call: CallbackQuery):
     item_id = int(raw_id)
     new_status = "approved" if action == "approve" else "rejected"
 
-    table = {"donation": "donations", "request": "requests"}.get(kind)
+    table = {"donation": "donations", "request": "requests", "volapp": "volunteer_applications"}.get(kind)
     if not table:
         await call.answer("Noma'lum tur", show_alert=True)
         return
 
     user_col = "donor_id" if kind == "donation" else "user_id"
+    name_col = "full_name" if kind == "volapp" else "item_name"
     async with pg.connect() as db:
         await db.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (new_status, item_id))
-        async with db.execute(f"SELECT {user_col} AS uid, item_name FROM {table} WHERE id = ?", (item_id,)) as cur:
+        async with db.execute(f"SELECT {user_col} AS uid, {name_col} AS item_name FROM {table} WHERE id = ?", (item_id,)) as cur:
             row = await cur.fetchone()
         if row and action == "approve":
             pts = 15 if kind == "donation" else 5
