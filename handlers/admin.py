@@ -216,8 +216,13 @@ async def admin_volunteers(message: Message):
     lines = ["🌿 <b>Ko'ngillilar ro'yxati:</b>\n"]
     for i, r in enumerate(rows, 1):
         name = r["full_name"] or f"ID {r['user_id']}"
-        lines.append(f"{i}. <b>{name}</b> | Ko'nikma: {r['skills'] or '—'} | Vaqt: {r['availability'] or '—'}")
-    await message.answer("\n".join(lines))
+        lines.append(
+            f"<b>#{i}</b>\n"
+            f"👤 Ism: <b>{name}</b>\n"
+            f"🎯 Ko'nikma: {r['skills'] or '—'}\n"
+            f"⏰ Vaqt: {r['availability'] or '—'}"
+        )
+    await message.answer("\n\n".join(lines))
 
 
 @router.message(F.text == "📢 Hammaga xabar")
