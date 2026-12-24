@@ -135,19 +135,25 @@ async def admin_donations(message: Message):
         return
     async with pg.connect() as db:
         async with db.execute(
-            "SELECT id, donor_id, item_name, quantity, status FROM donations ORDER BY id DESC LIMIT 15"
+            "SELECT id, donor_id, item_name, quantity, description, photo_id, status "
+            "FROM donations ORDER BY id DESC LIMIT 10"
         ) as cur:
             rows = await cur.fetchall()
     if not rows:
         await message.answer("🎁 Hozircha ehsonlar yo'q.")
         return
-    lines = ["🎁 <b>Oxirgi 15 ta ehson:</b>\n"]
     for r in rows:
-        lines.append(
-            f"#{r['id']} <b>{r['item_name']}</b> ({r['quantity']} dona) — "
-            f"ID: <code>{r['donor_id']}</code> [{r['status']}]"
+        desc = f"\n📝 {r['description']}" if r["description"] else ""
+        caption = (
+            f"🎁 <b>Ehson #{r['id']}</b>\n"
+            f"📦 <b>{r['item_name']}</b> ({r['quantity']} dona)\n"
+            f"👤 Donor ID: <code>{r['donor_id']}</code>\n"
+            f"📌 Holat: <i>{r['status']}</i>{desc}"
         )
-    await message.answer("\n".join(lines))
+        if r["photo_id"]:
+            await message.answer_photo(photo=r["photo_id"], caption=caption)
+        else:
+            await message.answer(caption)
 
 
 @router.message(F.text == "📋 So'rovlar")
