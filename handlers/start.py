@@ -40,6 +40,7 @@ def main_menu_kb(user_id: int) -> ReplyKeyboardMarkup:
     rows = [
         [KeyboardButton(text="🎁 Ehson qilish"), KeyboardButton(text="📋 So'rov yuborish")],
         [KeyboardButton(text="📦 Buyumlar"), KeyboardButton(text="🌿 Ko'ngilli bo'lish")],
+        [KeyboardButton(text="🙋‍♀️ Volontyor bo'lish")],
         [KeyboardButton(text="📊 Mening statistikam"), KeyboardButton(text="🏆 Reyting")],
         [KeyboardButton(text="🎯 Kunlik Eco-Vazifa"), KeyboardButton(text="🤝 Eco-Do'st")],
         [KeyboardButton(text="💬 Taklif qutisi"), KeyboardButton(text="📢 Eco-Yangiliklar")],
