@@ -3,16 +3,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-BOT_TOKEN: str = os.getenv("BOT_TOKEN", "")
-ADMIN_IDS: list[int] = [
-    int(x.strip())
-    for x in os.getenv("ADMIN_IDS", "").split(",")
-    if x.strip().isdigit()
-]
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 
-# Obuna bo'lishi kerak bo'lgan kanallar
-TELEGRAM_CHANNEL = os.getenv("TELEGRAM_CHANNEL", "@ecoulash")
-INSTAGRAM_URL    = os.getenv("INSTAGRAM_URL",    "https://www.instagram.com/ecoulash?utm_source=ig_web_button_share_sheet&evlk=ZDNlZDc0MzIxNw==")
-
-if not BOT_TOKEN:
-    raise ValueError("❌ BOT_TOKEN topilmadi! .env faylini tekshiring.")
+_raw_admins = os.getenv("ADMIN_IDS", "7255094689,8976038076")
+ADMIN_IDS = [int(x.strip()) for x in _raw_admins.split(",") if x.strip().isdigit()]
