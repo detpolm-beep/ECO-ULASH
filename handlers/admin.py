@@ -21,6 +21,15 @@ class BroadcastState(StatesGroup):
     waiting_for_message = State()
 
 
+class DailyTaskState(StatesGroup):
+    task_text = State()
+    points = State()
+
+
+class EcoNewsState(StatesGroup):
+    waiting_for_news = State()
+
+
 def is_admin(user_id: int) -> bool:
     return user_id in ADMIN_IDS
 
@@ -32,6 +41,7 @@ def admin_menu_kb() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🙋‍♀️ Volontyorlar bo'lmoqchilar")],
             [KeyboardButton(text="🎁 Ehsonlar"), KeyboardButton(text="📋 So'rovlar")],
             [KeyboardButton(text="📦 Buyumlar"), KeyboardButton(text="🌿 Ko'ngillilar")],
+            [KeyboardButton(text="🎯 Kunlik vazifa qo'shish"), KeyboardButton(text="📢 Eco-Yangilik yuborish")],
             [KeyboardButton(text="📢 Hammaga xabar")],
             [KeyboardButton(text="🏠 Asosiy menyu")],
         ],
@@ -312,3 +322,78 @@ async def admin_inline_action(call: CallbackQuery):
         except Exception:
             pass
     await call.answer(badge)
+
+
+@router.message(F.text == "🎯 Kunlik vazifa qo'shish")
+async def admin_daily_task_start(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        return
+    await state.set_state(DailyTaskState.task_text)
+    await message.answer("🎯 Yangi kunlik Eco-vazifa matnini yozing (bekor qilish: /cancel):")
+
+
+@router.message(DailyTaskState.task_text, Command("cancel"))
+@router.message(DailyTaskState.points, Command("cancel"))
+async def admin_daily_task_cancel(message: Message, state: FSMContext):
+    await state.clear()
+    await message.answer("❌ Bekor qilindi.", reply_markup=admin_menu_kb())
+
+
+@router.message(DailyTaskState.task_text)
+async def admin_daily_task_text(message: Message, state: FSMContext):
+    await state.update_data(task_text=message.text.strip())
+    await state.set_state(DailyTaskState.points)
+    await message.answer("🌱 Ushbu vazifa uchun nechta Eco-ball berilsin? (masalan: 10):")
+
+
+@router.message(DailyTaskState.points)
+async def admin_daily_task_points(message: Message, state: FSMContext):
+    txt = message.text.strip()
+    if not txt.isdigit() or int(txt) <= 0:
+        await message.answer("❗ Musbat son kiriting (masalan: 10):")
+        return
+    data = await state.get_data()
+    pts = int(txt)
+    async with pg.connect() as db:
+        await db.execute("INSERT INTO daily_tasks (task_text, points) VALUES (?,?)", (data["task_text"], pts))
+        await db.commit()
+    await state.clear()
+    await message.answer(
+        f"✅ <b>Kunlik vazifa saqlandi!</b>\n\n🎯 {data['task_text']}\n🌱 Ball: <b>+{pts}</b>",
+        reply_markup=admin_menu_kb(),
+    )
+
+
+@router.message(F.text == "📢 Eco-Yangilik yuborish")
+async def admin_eco_news_start(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        return
+    await state.set_state(EcoNewsState.waiting_for_news)
+    await message.answer("📢 Eco-Yangilik xabarini yuboring (obunachilarga boradi, bekor qilish: /cancel):")
+
+
+@router.message(EcoNewsState.waiting_for_news, Command("cancel"))
+async def admin_eco_news_cancel(message: Message, state: FSMContext):
+    await state.clear()
+    await message.answer("❌ Bekor qilindi.", reply_markup=admin_menu_kb())
+
+
+@router.message(EcoNewsState.waiting_for_news)
+async def admin_eco_news_send(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        return
+    await state.clear()
+    async with pg.connect() as db:
+        async with db.execute("SELECT user_id FROM users WHERE COALESCE(news_sub, 1) = 1") as cur:
+            rows = await cur.fetchall()
+    sent, failed = 0, 0
+    for r in rows:
+        try:
+            await message.copy_to(chat_id=r["user_id"])
+            sent += 1
+        except Exception:
+            failed += 1
+    await message.answer(
+        f"✅ <b>Eco-Yangilik yuborildi!</b>\nObunachilar: <b>{sent}</b>\nXatolik: <b>{failed}</b>",
+        reply_markup=admin_menu_kb(),
+    )
