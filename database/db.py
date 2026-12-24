@@ -27,6 +27,9 @@ async def init_db():
             ("region", "TEXT"),
             ("city", "TEXT"),
             ("address", "TEXT"),
+            ("eco_points", "INTEGER DEFAULT 0"),
+            ("last_challenge_date", "TEXT"),
+            ("news_sub", "INTEGER DEFAULT 1"),
         ]:
             try:
                 await db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS {} {}".format(col, coltype))
@@ -40,10 +43,15 @@ async def init_db():
                 item_name   TEXT NOT NULL,
                 quantity    INTEGER DEFAULT 1,
                 description TEXT,
+                photo_id    TEXT,
                 status      TEXT DEFAULT 'pending',
                 created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        try:
+            await db.execute("ALTER TABLE donations ADD COLUMN IF NOT EXISTS photo_id TEXT")
+        except Exception:
+            pass
         await db.execute("""
             CREATE TABLE IF NOT EXISTS requests (
                 id          SERIAL PRIMARY KEY,
