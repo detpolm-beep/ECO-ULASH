@@ -1,105 +1,123 @@
-﻿from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
+from aiogram import Router, F
+from aiogram.filters import Command
+from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 
-from database.db import add_donation, log_event, get_user_lang
-from keyboards.main_kb import main_menu, cancel_button, confirm_kb
-from utils.languages import t
+from database import pg
+from handlers.start import main_menu_kb
+from handlers.admin import notify_admins
 
 router = Router()
 
 
-class DonationForm(StatesGroup):
+class DonationState(StatesGroup):
     item_name = State()
     quantity = State()
+    photo = State()
     description = State()
-    confirm = State()
 
 
-@router.message(F.text.in_(["♻️ Ehson qilish", "♻️ Пожертвовать", "♻️ Donate"]))
-async def donation_start(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    await log_event("donation_start", message.from_user.id)
-    await state.set_state(DonationForm.item_name)
-    await message.answer(t(lang, "donate_start"), reply_markup=cancel_button(lang))
+def cancel_kb() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="❌ Bekor qilish")]],
+        resize_keyboard=True,
+    )
 
 
-@router.message(DonationForm.item_name)
-async def donation_item(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=main_menu(lang))
-        return
-    await state.update_data(item_name=message.text.strip())
-    await state.set_state(DonationForm.quantity)
-    await message.answer(t(lang, "donate_quantity"), reply_markup=cancel_button(lang))
+def skip_photo_kb() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="⏭ Rasmsiz davom etish")],
+            [KeyboardButton(text="❌ Bekor qilish")],
+        ],
+        resize_keyboard=True,
+    )
 
 
-@router.message(DonationForm.quantity)
-async def donation_quantity(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=main_menu(lang))
-        return
-    if not message.text.isdigit():
-        await message.answer(t(lang, "only_numbers"))
-        return
-    await state.update_data(quantity=int(message.text))
-    await state.set_state(DonationForm.description)
-    await message.answer(t(lang, "donate_desc"), reply_markup=cancel_button(lang))
-
-
-@router.message(DonationForm.description)
-async def donation_description(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
-    if message.text == t(lang, "btn_cancel"):
-        await state.clear()
-        await message.answer(t(lang, "cancelled"), reply_markup=main_menu(lang))
-        return
-    data = await state.get_data()
-    desc = "" if message.text.lower() in ("yo'q", "нет", "none", "-") else message.text.strip()
-    await state.update_data(description=desc)
-    await state.set_state(DonationForm.confirm)
+@router.message(F.text == "🎁 Ehson qilish")
+async def don_start(message: Message, state: FSMContext):
+    await state.set_state(DonationState.item_name)
     await message.answer(
-        t(lang, "donate_confirm",
-          item=data["item_name"],
-          qty=data["quantity"],
-          desc=desc or "—"),
-        reply_markup=confirm_kb("donation", lang)
+        "🎁 <b>Ehson qilish</b>\n\nNima ehson qilmoqchisiz? Buyum nomini yozing:",
+        reply_markup=cancel_kb(),
     )
 
 
-@router.message(DonationForm.confirm)
-async def donation_text_fallback(message: Message, state: FSMContext):
-    lang = await get_user_lang(message.from_user.id) or "uz"
+@router.message(DonationState.item_name, F.text == "❌ Bekor qilish")
+@router.message(DonationState.quantity, F.text == "❌ Bekor qilish")
+@router.message(DonationState.photo, F.text == "❌ Bekor qilish")
+@router.message(DonationState.description, F.text == "❌ Bekor qilish")
+@router.message(Command("cancel"))
+async def don_cancel(message: Message, state: FSMContext):
+    if await state.get_state() is None:
+        return
     await state.clear()
-    await message.answer(t(lang, "cancelled"), reply_markup=main_menu(lang))
+    await message.answer("❌ Ehson bekor qilindi.", reply_markup=main_menu_kb(message.from_user.id))
 
 
-@router.callback_query(F.data == "confirm_donation")
-async def donation_confirmed(callback: CallbackQuery, state: FSMContext):
-    lang = await get_user_lang(callback.from_user.id) or "uz"
+@router.message(DonationState.item_name)
+async def don_item_name(message: Message, state: FSMContext):
+    await state.update_data(item_name=message.text.strip())
+    await state.set_state(DonationState.quantity)
+    await message.answer("🔢 Nechta? (sonini kiriting, masalan: 1):")
+
+
+@router.message(DonationState.quantity)
+async def don_quantity(message: Message, state: FSMContext):
+    txt = message.text.strip()
+    if not txt.isdigit() or int(txt) <= 0:
+        await message.answer("❗ Iltimos, musbat son kiriting (masalan: 1):")
+        return
+    await state.update_data(quantity=int(txt))
+    await state.set_state(DonationState.photo)
+    await message.answer(
+        "📸 Buyumning rasmini yuboring (yoki 'Rasmsiz davom etish' tugmasini bosing):",
+        reply_markup=skip_photo_kb(),
+    )
+
+
+@router.message(DonationState.photo, F.photo)
+async def don_photo(message: Message, state: FSMContext):
+    photo_id = message.photo[-1].file_id
+    await state.update_data(photo_id=photo_id)
+    await state.set_state(DonationState.description)
+    await message.answer("📝 Qisqacha tavsif yozing (holati, o'lchami va h.k.):", reply_markup=cancel_kb())
+
+
+@router.message(DonationState.photo, F.text == "⏭ Rasmsiz davom etish")
+async def don_skip_photo(message: Message, state: FSMContext):
+    await state.update_data(photo_id=None)
+    await state.set_state(DonationState.description)
+    await message.answer("📝 Qisqacha tavsif yozing (holati, o'lchami va h.k.):", reply_markup=cancel_kb())
+
+
+@router.message(DonationState.description)
+async def don_description(message: Message, state: FSMContext):
     data = await state.get_data()
+    desc = message.text.strip()
+    uid = message.from_user.id
+
+    async with pg.connect() as db:
+        await db.execute(
+            "INSERT INTO donations (donor_id, item_name, quantity, description, photo_id) VALUES (?,?,?,?,?)",
+            (uid, data["item_name"], data["quantity"], desc, data.get("photo_id")),
+        )
+        async with db.execute("SELECT id FROM donations WHERE donor_id=? ORDER BY id DESC LIMIT 1", (uid,)) as cur:
+            row = await cur.fetchone()
+        await db.commit()
+
+    don_id = row["id"] if row else 0
     await state.clear()
-    await add_donation(
-        donor_id=callback.from_user.id,
-        item_name=data.get("item_name", ""),
-        quantity=data.get("quantity", 1),
-        description=data.get("description", "")
+    await message.answer(
+        "✅ <b>Ehsoningiz qabul qilindi!</b>\nAdmin tasdiqlaganidan so'ng sizga <b>+15 🌱 Eco-ball</b> beriladi.",
+        reply_markup=main_menu_kb(uid),
     )
-    await log_event("donation_completed", callback.from_user.id, data.get("item_name"))
-    await callback.message.edit_text(t(lang, "donate_done"))
-    await callback.message.answer(t(lang, "main_menu") + ":", reply_markup=main_menu(lang))
-    await callback.answer()
 
-
-@router.callback_query(F.data == "cancel_donation")
-async def donation_cancelled(callback: CallbackQuery, state: FSMContext):
-    lang = await get_user_lang(callback.from_user.id) or "uz"
-    await state.clear()
-    await callback.message.edit_text(t(lang, "donate_cancelled"))
-    await callback.message.answer(t(lang, "main_menu") + ":", reply_markup=main_menu(lang))
-    await callback.answer()
+    admin_text = (
+        f"🔔 <b>Yangi ehson (#{don_id})</b>\n"
+        f"👤 {message.from_user.full_name} (<code>{uid}</code>)\n"
+        f"📦 <b>{data['item_name']}</b> ({data['quantity']} dona)\n"
+        f"📝 {desc}"
+    )
+    await notify_admins(message.bot, admin_text, "donation", don_id, data.get("photo_id"))
