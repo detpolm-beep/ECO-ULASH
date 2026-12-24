@@ -89,12 +89,17 @@ async def show_leaderboard(message: Message):
         await message.answer("🏆 Hozircha reyting bo'sh.")
         return
 
-    lines = ["🏆 <b>Top-10 Eco-faollar reytingi:</b>\n"]
+    lines = [
+        "🏆 <b>Top-10 Eco-faollar reytingi</b>",
+        "_____________________________\n",
+    ]
     medals = ["🥇", "🥈", "🥉"]
     for i, r in enumerate(rows, 1):
-        prefix = medals[i - 1] if i <= 3 else f"{i}."
+        prefix = medals[i - 1] if i <= 3 else f"<b>{i}.</b>"
         name = r["full_name"] or "Foydalanuvchi"
-        lines.append(f"{prefix} <b>{name}</b> — {r['pts']} 🌱")
+        lines.append(f"{prefix} {name} — <b>{r['pts']}</b> 🌱")
+    lines.append("\n_____________________________")
+    lines.append("💡 <i>Ehson qiling va kunlik vazifalarni bajaring!</i>")
     await message.answer("\n".join(lines))
 
 
@@ -331,6 +336,10 @@ async def cmd_start(message: Message):
     u = message.from_user
     await add_user(u.id, u.username or "", u.full_name or "")
     await message.answer(
-        f"Assalomu alaykum, <b>{u.full_name}</b>!\nEcoUlash botiga xush kelibsiz.",
+        f"🌿 <b>Assalomu alaykum, {u.full_name}!</b>\n"
+        "_____________________________\n\n"
+        "<b>EcoUlash</b> — ijtimoiy-ekologik botiga xush kelibsiz!\n"
+        "✨ <i>«Bir buyum — ikki karra foyda!»</i>\n\n"
+        "Kerakli bo'limni tanlang 👇",
         reply_markup=main_menu_kb(u.id),
     )
