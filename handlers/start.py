@@ -219,10 +219,16 @@ DAILY_CHALLENGES = [
 
 @router.message(F.text == "🎯 Kunlik Eco-Vazifa")
 async def daily_challenge(message: Message):
-    today_idx = date.today().toordinal() % len(DAILY_CHALLENGES)
-    task_text = DAILY_CHALLENGES[today_idx]
+    async with pg.connect() as db:
+        async with db.execute("SELECT task_text, points FROM daily_tasks ORDER BY id DESC LIMIT 1") as cur:
+            row = await cur.fetchone()
+    if row:
+        task_text, pts = row["task_text"], row["points"]
+    else:
+        today_idx = date.today().toordinal() % len(DAILY_CHALLENGES)
+        task_text, pts = DAILY_CHALLENGES[today_idx], 5
     kb = InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="✅ Bajardim (+5 🌱)", callback_data="challenge:done")]]
+        inline_keyboard=[[InlineKeyboardButton(text=f"✅ Bajardim (+{pts} 🌱)", callback_data=f"challenge:done:{pts}")]]
     )
     await message.answer(
         f"🎯 <b>Bugungi Eco-Vazifa:</b>\n\n🌱 <i>{task_text}</i>",
@@ -230,9 +236,11 @@ async def daily_challenge(message: Message):
     )
 
 
-@router.callback_query(F.data == "challenge:done")
+@router.callback_query(F.data.startswith("challenge:done"))
 async def daily_challenge_done(call: CallbackQuery):
     uid = call.from_user.id
+    parts = call.data.split(":")
+    pts = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 5
     today_str = date.today().isoformat()
     async with pg.connect() as db:
         async with db.execute("SELECT last_challenge_date FROM users WHERE user_id = ?", (uid,)) as cur:
@@ -241,12 +249,12 @@ async def daily_challenge_done(call: CallbackQuery):
             await call.answer("⏳ Bugungi vazifani allaqachon bajargansiz!", show_alert=True)
             return
         await db.execute(
-            "UPDATE users SET eco_points = COALESCE(eco_points, 0) + 5, last_challenge_date = ? WHERE user_id = ?",
-            (today_str, uid),
+            "UPDATE users SET eco_points = COALESCE(eco_points, 0) + ?, last_challenge_date = ? WHERE user_id = ?",
+            (pts, today_str, uid),
         )
         await db.commit()
-    await call.answer("🎉 +5 🌱 Eco-ball qo'shildi!", show_alert=True)
-    await call.message.edit_text(f"{call.message.text}\n\n✅ <b>Bajarildi (+5 🌱)</b>")
+    await call.answer(f"🎉 +{pts} 🌱 Eco-ball qo'shildi!", show_alert=True)
+    await call.message.edit_text(f"{call.message.text}\n\n✅ <b>Bajarildi (+{pts} 🌱)</b>")
 
 
 # ── Anonim Taklif qutisi ─────────────────────────────────────────────────────
